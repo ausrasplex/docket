@@ -7,6 +7,8 @@ import { normaliseUrl } from "@/lib/documents"
 import type { FixtureCategory } from "@/generated/prisma/enums"
 import { CATEGORIES } from "@/lib/fixtures"
 import { syncReplacement } from "@/lib/prices"
+import { atLeast } from "@/lib/roles"
+import { removeStored } from "@/lib/storage"
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string }
 
@@ -215,6 +217,38 @@ export async function setFixtureArchived(id: string, archived: boolean): Promise
   await db.fixture.update({ where: { id }, data: { archivedAt: archived ? new Date() : null } })
   await logActivity(c, { action: archived ? "archived" : "restored", entityType: "Fixture", entityId: id, summary: `${c.user.name} ${archived ? "archived" : "restored"} ${f.name}` })
   refresh()
+  return { ok: true }
+}
+
+/**
+ * Deletes an archived item or part for good, from Fixtures › Archived. Only archived ones can be deleted, so
+ * nothing goes in one step from current to gone. An item takes its parts with it, along with their routines,
+ * service history, tracked prices, spares, moves and Works With pairs (all cascade). Documents filed to it stay
+ * in the library, just no longer filed here; only its cropped photo copies are removed from storage. Only the
+ * person who added it, or an Admin/Owner, can delete it.
+ */
+export async function deleteFixture(id: string): Promise<Result> {
+  const c = await requireHousehold("MEMBER")
+  const f = await db.fixture.findFirst({ where: { id, householdId: c.householdId } })
+  if (!f) return { ok: false, error: "That item no longer exists." }
+  if (!f.archivedAt) return { ok: false, error: "Archive it first. Only archived items can be deleted." }
+  if (f.createdById !== c.user.id && !atLeast(c.role, "ADMIN")) {
+    return { ok: false, error: "Only the person who added it, or an admin, can delete it." }
+  }
+  const parts = await db.fixture.findMany({ where: { parentId: id }, select: { coverCropKey: true } })
+  const files = [f.coverCropKey, ...parts.map((p) => p.coverCropKey)].filter((k): k is string => !!k)
+  await db.fixture.delete({ where: { id } }) // its parts and their records go with it
+  await Promise.all(files.map((k) => removeStored(k).catch(() => {})))
+  const parent = f.parentId ? await db.fixture.findUnique({ where: { id: f.parentId }, select: { name: true } }) : null
+  await logActivity(c, {
+    action: "deleted",
+    entityType: "Fixture",
+    entityId: id,
+    summary: parent ? `${c.user.name} deleted the part “${f.name}” from ${parent.name}` : `${c.user.name} deleted ${f.name}`,
+  })
+  refresh()
+  revalidatePath("/documents")
+  revalidatePath("/exports", "layout")
   return { ok: true }
 }
 
