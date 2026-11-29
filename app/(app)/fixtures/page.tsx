@@ -52,7 +52,7 @@ export default function FixturesPage({ searchParams }: PageProps<"/fixtures">) {
 async function Fixtures({ searchParams }: { searchParams: PageProps<"/fixtures">["searchParams"] }) {
   const sp = await searchParams
   const c = await requireHousehold()
-  if (sp.archived === "1") return <Archived householdId={c.householdId} propertyId={c.property.id} canEdit={atLeast(c.role, "MEMBER")} />
+  if (sp.archived === "1") return <Archived householdId={c.householdId} propertyId={c.property.id} canEdit={atLeast(c.role, "MEMBER")} userId={c.user.id} isAdmin={atLeast(c.role, "ADMIN")} />
   const now = new Date()
   const [items, rooms, brands, upcoming, archivedCount] = await Promise.all([
     db.fixture.findMany({
@@ -137,7 +137,19 @@ async function Fixtures({ searchParams }: { searchParams: PageProps<"/fixtures">
 }
 
 /** Fixtures › Archived: archived items and parts, newest first, to restore. */
-async function Archived({ householdId, propertyId, canEdit }: { householdId: string; propertyId: string; canEdit: boolean }) {
+async function Archived({
+  householdId,
+  propertyId,
+  canEdit,
+  userId,
+  isAdmin,
+}: {
+  householdId: string
+  propertyId: string
+  canEdit: boolean
+  userId: string
+  isAdmin: boolean
+}) {
   const rows = await db.fixture.findMany({
     where: { householdId, propertyId, archivedAt: { not: null } },
     orderBy: { archivedAt: "desc" },
@@ -152,6 +164,8 @@ async function Archived({ householdId, propertyId, canEdit }: { householdId: str
       brand: { select: { name: true } },
       space: { select: { name: true } },
       parent: { select: { id: true, name: true, archivedAt: true } },
+      createdById: true,
+      _count: { select: { parts: true } },
     },
   })
   return (
@@ -165,6 +179,9 @@ async function Archived({ householdId, propertyId, canEdit }: { householdId: str
         detail: [[f.brand?.name, f.model].filter(Boolean).join(" "), f.space?.name].filter(Boolean).join(" · "),
         archived: date(f.archivedAt),
         partOf: f.parent ? { id: f.parent.id, name: f.parent.name, archived: !!f.parent.archivedAt } : null,
+        parts: f._count.parts,
+        // deleting for good is for whoever added it, or an Admin/Owner (as with documents)
+        canDelete: canEdit && (isAdmin || f.createdById === userId),
       }))}
     />
   )
