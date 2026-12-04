@@ -1,8 +1,10 @@
 "use client"
 
 import { useState } from "react"
-import { Check, ChevronDown, DoorOpen, Hammer, Lamp, Paintbrush, Search } from "lucide-react"
+import { DoorOpen, Hammer, Lamp, Paintbrush, Search } from "lucide-react"
 import { cn } from "cn"
+import { Popover as PopoverPrimitive } from "radix-ui"
+import { PickerItem, PickerMenu, PickerTrigger } from "@/components/dropdown"
 import type { Target } from "@/app/(app)/documents/actions"
 
 export type TargetOption = { type: Target["type"]; id: string; name: string; detail?: string }
@@ -17,9 +19,9 @@ const GROUPS = [
 ] as const
 
 /**
- * Items (with their parts), rooms, jobs and finishes, each as a dropdown that opens in place (one at a time)
- * and shows what's ticked when closed. A search box appears once the list gets long; searching opens every
- * group with a match. Picks one place, or with `multiple` ticks several; `pinned` places are listed first.
+ * Items (with their parts), rooms, jobs and finishes, each as a Select-style dropdown that shows what's ticked
+ * when closed. A search box appears once the list gets long; searching narrows each group's menu and hides
+ * groups with no match. Picks one place, or with `multiple` ticks several; `pinned` places are listed first.
  */
 export function TargetPicker({
   options,
@@ -58,7 +60,7 @@ export function TargetPicker({
   }
 
   return (
-    <div role={multiple ? "group" : "radiogroup"} aria-label={label} className="flex flex-col gap-2">
+    <div role="group" aria-label={label} className="flex flex-col gap-2">
       <span className="text-[13px] font-bold text-muted-foreground">
         {label}
         {multiple && value.length ? <span className="font-semibold"> · {value.length} ticked</span> : null}
@@ -71,56 +73,30 @@ export function TargetPicker({
       ) : null}
       {!options.length ? <p className="text-sm text-muted-foreground">Add rooms or items first, then file to them.</p> : null}
       {groups.map((g) => {
-        const expanded = needle ? true : open === g.type
         const summary = g.ticked.length ? g.ticked.map((o) => o.name).join(", ") : multiple ? "None ticked" : "None"
         return (
-          <div key={g.type} className="overflow-hidden rounded-md border border-line bg-surface2">
-            <button
-              type="button"
-              aria-expanded={expanded}
-              onClick={() => setOpen(open === g.type ? null : g.type)}
-              disabled={!!needle}
-              className="flex h-12 w-full cursor-pointer items-center gap-2 pr-3 pl-3.5 text-left disabled:cursor-default"
-            >
-              <g.icon className="size-4 flex-none text-muted-foreground" />
-              <span className="flex-none text-[13px] font-bold">{g.title}</span>
-              <span className={cn("min-w-0 flex-1 truncate text-right text-sm", g.ticked.length ? "font-semibold" : "text-muted-foreground")}>
-                {needle ? `${g.list.length} match${g.list.length === 1 ? "" : "es"}` : summary}
-              </span>
-              <ChevronDown className={cn("size-4 flex-none text-muted-foreground transition-transform", expanded && "rotate-180")} />
-            </button>
-            {expanded ? (
-              <div className="flex max-h-64 flex-col overflow-y-auto border-t border-line bg-surface p-1.5">
-                {g.list.map((o) => {
-                  const on = value.some((v) => same(v, o))
-                  return (
-                    <button
-                      key={o.type + o.id}
-                      type="button"
-                      role={multiple ? "checkbox" : "radio"}
-                      aria-checked={on}
-                      onClick={() => toggle(o, on)}
-                      className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm hover:bg-surface2"
-                    >
-                      <span
-                        className={cn(
-                          "flex size-5 flex-none items-center justify-center border",
-                          multiple ? "rounded-[6px]" : "rounded-full",
-                          on ? "border-primary bg-primary text-primary-foreground" : "border-outline bg-surface"
-                        )}
-                      >
-                        {on ? <Check className="size-3.5" strokeWidth={3} /> : null}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="font-semibold">{o.name}</span>
-                        {o.detail ? <span className="text-muted-foreground"> · {o.detail}</span> : null}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            ) : null}
-          </div>
+          <PopoverPrimitive.Root key={g.type} modal open={open === g.type} onOpenChange={(o) => setOpen(o ? g.type : null)}>
+            <PopoverPrimitive.Trigger asChild>
+              <PickerTrigger>
+                <g.icon className="size-4 flex-none text-muted-foreground" />
+                <span className="flex-none text-[13px] font-bold">{g.title}</span>
+                <span className={cn("min-w-0 flex-1 truncate text-right text-sm", g.ticked.length && !needle ? "font-semibold" : "text-muted-foreground")}>
+                  {needle ? `${g.list.length} match${g.list.length === 1 ? "" : "es"}` : summary}
+                </span>
+              </PickerTrigger>
+            </PopoverPrimitive.Trigger>
+            <PickerMenu label={g.title} multiple={multiple}>
+              {g.list.map((o) => {
+                const on = value.some((v) => same(v, o))
+                return (
+                  <PickerItem key={o.type + o.id} selected={on} onSelect={() => toggle(o, on)}>
+                    {o.name}
+                    {o.detail ? <span className="font-medium text-muted-foreground"> · {o.detail}</span> : null}
+                  </PickerItem>
+                )
+              })}
+            </PickerMenu>
+          </PopoverPrimitive.Root>
         )
       })}
       {needle && !groups.length ? <p className="text-sm text-muted-foreground">Nothing matches “{q}”.</p> : null}
