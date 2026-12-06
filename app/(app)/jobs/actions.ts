@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
 import { logActivity, requireHousehold } from "@/lib/dal"
+import { undoAdd, undoArchive } from "@/lib/undo"
 import { normaliseUrl } from "@/lib/documents"
 import { EXPENSE_CLASSES, JOB_STATUSES } from "@/lib/jobs"
 import { parseDay, parseMoney } from "@/lib/parse"
@@ -110,7 +111,7 @@ export async function createJob(input: JobInput): Promise<Result<{ id: string }>
       spaces: { create: [...new Set(input.spaceIds)].map((spaceId) => ({ spaceId })) },
     },
   })
-  await logActivity(c, { action: "created", entityType: "Job", entityId: job.id, summary: `${c.user.name} added the job “${job.title}”` })
+  await logActivity(c, { action: "created", entityType: "Job", entityId: job.id, summary: `${c.user.name} added the job “${job.title}”`, undo: undoAdd("Job", job.id) })
   refresh(job.id)
   return { ok: true, id: job.id }
 }
@@ -127,7 +128,7 @@ export async function updateJob(id: string, input: JobInput): Promise<Result> {
     db.jobSpace.createMany({ data: [...new Set(input.spaceIds)].map((spaceId) => ({ jobId: id, spaceId })) }),
   ])
   if (job.status !== input.status) {
-    await logActivity(c, { action: "updated", entityType: "Job", entityId: id, summary: `${c.user.name} marked “${input.title.trim()}” ${input.status.toLowerCase().replace("_", " ")}` })
+    await logActivity(c, { action: "updated", entityType: "Job", entityId: id, summary: `${c.user.name} marked “${input.title.trim()}” ${input.status.toLowerCase().replace("_", " ")}`, undo: { op: "status", id, status: job.status } })
   }
   refresh(id)
   return { ok: true }
@@ -138,7 +139,7 @@ export async function setJobArchived(id: string, archived: boolean): Promise<Res
   const job = await db.job.findFirst({ where: { id, householdId: c.householdId } })
   if (!job) return { ok: false, error: "That job no longer exists." }
   await db.job.update({ where: { id }, data: { archivedAt: archived ? new Date() : null } })
-  await logActivity(c, { action: archived ? "archived" : "restored", entityType: "Job", entityId: id, summary: `${c.user.name} ${archived ? "archived" : "restored"} the job “${job.title}”` })
+  await logActivity(c, { action: archived ? "archived" : "restored", entityType: "Job", entityId: id, summary: `${c.user.name} ${archived ? "archived" : "restored"} the job “${job.title}”`, undo: undoArchive("Job", archived, id) })
   refresh(id)
   return { ok: true }
 }
@@ -199,6 +200,7 @@ export async function createExpense(input: ExpenseInput): Promise<Result<{ id: s
     entityType: "Expense",
     entityId: e.id,
     summary: `${c.user.name} added a ${money(e.amount, true)} cost${e.description ? ` for ${e.description}` : e.vendor ? ` from ${e.vendor}` : ""}`,
+    undo: undoAdd("Expense", e.id),
   })
   refresh(e.jobId)
   return { ok: true, id: e.id }

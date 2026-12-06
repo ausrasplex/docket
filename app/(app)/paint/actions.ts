@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
 import { logActivity, requireHousehold } from "@/lib/dal"
+import { undoAdd, undoArchive } from "@/lib/undo"
 import { normaliseUrl } from "@/lib/documents"
 import { FINISH_KINDS, SURFACES, normaliseHex } from "@/lib/finishes"
 import type { FinishKind, Surface } from "@/generated/prisma/enums"
@@ -88,6 +89,7 @@ export async function createFinishes(input: FinishInput, spaceIds: string[]): Pr
     entityType: "Finish",
     entityId: created[0].id,
     summary: `${c.user.name} added ${name} to ${rooms.length === 1 ? rooms[0].name : `${rooms.length} rooms`}`,
+    undo: undoAdd("Finish", ...created.map((f) => f.id)),
   })
   refresh()
   return { ok: true, ids: created.map((f) => f.id) }
@@ -114,7 +116,7 @@ export async function setFinishArchived(id: string, archived: boolean): Promise<
   if (!f) return { ok: false, error: "That finish no longer exists." }
   await db.finish.update({ where: { id }, data: { archivedAt: archived ? new Date() : null } })
   const name = f.colourName ?? f.colourCode ?? f.product ?? "a finish"
-  await logActivity(c, { action: archived ? "archived" : "restored", entityType: "Finish", entityId: id, summary: `${c.user.name} ${archived ? "archived" : "restored"} ${name} in ${f.space.name}` })
+  await logActivity(c, { action: archived ? "archived" : "restored", entityType: "Finish", entityId: id, summary: `${c.user.name} ${archived ? "archived" : "restored"} ${name} in ${f.space.name}`, undo: undoArchive("Finish", archived, id) })
   refresh()
   return { ok: true }
 }

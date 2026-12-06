@@ -924,6 +924,10 @@ model Activity {
   entityType  String // Fixture, Document, Job…
   entityId    String
   summary     String // "added the manual 'Remote' to Daikin split system"
+  /// how to reverse this change from Recent Activity (lib/undo.ts); null when it can't be undone, like a delete
+  undo        Json?
+  /// set once someone pressed Undo on it
+  undoneAt    DateTime?
   createdAt   DateTime  @default(now())
 
   @@index([householdId, createdAt])

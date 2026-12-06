@@ -80,7 +80,7 @@ export function ArchivedList({ rows, canEdit }: { rows: ArchivedRow[]; canEdit: 
                 </Button>
               ) : null}
               {r.canDelete ? (
-                <Button variant="outline" size="sm" disabled={pending} onClick={() => setDeleting(r)} aria-label={`Delete ${r.name}`}>
+                <Button variant="destructive" size="sm" disabled={pending} onClick={() => setDeleting(r)} aria-label={`Delete ${r.name}`}>
                   <Trash2 />
                   <span className="max-desk:sr-only">Delete</span>
                 </Button>

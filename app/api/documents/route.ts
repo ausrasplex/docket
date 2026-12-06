@@ -1,4 +1,5 @@
 import { after, NextResponse } from "next/server"
+import { undoAdd } from "@/lib/undo"
 import { db } from "@/lib/db"
 import { getSession } from "@/lib/dal"
 import { acceptedType, storeFile } from "@/lib/storage"
@@ -111,6 +112,7 @@ export async function POST(req: Request) {
         entityType: "Document",
         entityId: created[0],
         summary: `${session.user.name} captured ${created.length === 1 ? "a file" : `${created.length} files`}`,
+        undo: undoAdd("Document", ...created),
       },
     })
   }

@@ -6,6 +6,7 @@ import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { atLeast } from "@/lib/roles"
 import type { Role } from "@/generated/prisma/enums"
+import type { Undo } from "@/lib/undo"
 
 // Data access layer: every page and action gets the user and household through these,
 // so the household scoping and role checks live in one place.
@@ -57,10 +58,11 @@ export async function requireHousehold(min: Role = "VIEWER") {
   return { user, ...ctx, property: ctx.property }
 }
 
-/** Records a line in the household's activity feed. */
+/** Records a line in the household's activity feed; with `undo`, the line gets an Undo button (lib/undo.ts). */
 export async function logActivity(
   c: { householdId: string; user: { id: string } },
-  entry: { action: string; entityType: string; entityId: string; summary: string }
+  entry: { action: string; entityType: string; entityId: string; summary: string; undo?: Undo }
 ) {
-  await db.activity.create({ data: { householdId: c.householdId, userId: c.user.id, ...entry } })
+  const { undo, ...rest } = entry
+  await db.activity.create({ data: { householdId: c.householdId, userId: c.user.id, ...rest, ...(undo ? { undo } : {}) } })
 }
