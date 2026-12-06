@@ -10,6 +10,8 @@ import { db } from "@/lib/db"
 import { requireHousehold } from "@/lib/dal"
 import { loadFinishes } from "@/lib/finish-rows"
 import { atLeast } from "@/lib/roles"
+import { plural } from "@/lib/format"
+import { ArchivedLink, ArchivedPaint, archivedPaintCount } from "@/components/archived/archived-views"
 
 export const metadata = { title: "Paint · Docket" }
 
@@ -38,7 +40,9 @@ export default function PaintPage({ searchParams }: PageProps<"/paint">) {
 async function Paint({ searchParams }: { searchParams: PageProps<"/paint">["searchParams"] }) {
   const sp = await searchParams
   const c = await requireHousehold()
-  const [rows, rooms, brands] = await Promise.all([
+  const v = { householdId: c.householdId, propertyId: c.property.id, userId: c.user.id, canEdit: atLeast(c.role, "MEMBER"), isAdmin: atLeast(c.role, "ADMIN") }
+  if (sp.archived === "1") return <ArchivedPaint {...v} />
+  const [rows, rooms, brands, archived] = await Promise.all([
     loadFinishes({ householdId: c.householdId, space: { propertyId: c.property.id, archivedAt: null } }),
     db.space.findMany({
       where: { householdId: c.householdId, propertyId: c.property.id, archivedAt: null, kind: { not: "FLOOR" } },
@@ -46,6 +50,7 @@ async function Paint({ searchParams }: { searchParams: PageProps<"/paint">["sear
       select: { id: true, name: true },
     }),
     db.brand.findMany({ where: { householdId: c.householdId, archivedAt: null }, orderBy: { name: "asc" }, select: { name: true } }),
+    archivedPaintCount(v),
   ])
   return (
     <>
@@ -58,6 +63,7 @@ async function Paint({ searchParams }: { searchParams: PageProps<"/paint">["sear
           body="Record each colour once and pick every room it's in. Add the leftover tin's location, and a photo of its label, for easy touch-ups."
         />
       ) : null}
+      <ArchivedLink href="/paint?archived=1" label={archived ? plural(archived, "archived paint or finish", "archived paints and finishes") : null} />
     </>
   )
 }

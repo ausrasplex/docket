@@ -14,6 +14,7 @@ import { date, financialYear, money } from "@/lib/format"
 import { loadContacts, loadExpenses, loadInbox } from "@/lib/job-rows"
 import { atLeast } from "@/lib/roles"
 import { JobsView } from "./jobs-view"
+import { ArchivedJobs, ArchivedLink, archivedJobCounts } from "@/components/archived/archived-views"
 
 export const metadata = { title: "Jobs · Docket" }
 
@@ -44,6 +45,8 @@ async function Jobs({ searchParams }: { searchParams: PageProps<"/jobs">["search
   const sp = await searchParams
   const c = await requireHousehold()
   const h = { householdId: c.householdId }
+  const v = { householdId: c.householdId, propertyId: c.property.id, userId: c.user.id, canEdit: atLeast(c.role, "MEMBER"), isAdmin: atLeast(c.role, "ADMIN") }
+  if (sp.archived === "1") return <ArchivedJobs {...v} />
 
   // which Australian financial year the summary shows (?fy=2025 means Jul 2025 – Jun 2026)
   const years = await db.$queryRaw<{ fy: number }[]>`
@@ -56,7 +59,7 @@ async function Jobs({ searchParams }: { searchParams: PageProps<"/jobs">["search
   const fy = financialYear(new Date(Date.UTC(fyStart, 6, 1)))
   const fyWhere = { ...h, archivedAt: null, date: { gte: fy.start, lte: fy.end } }
 
-  const [byClass, jobs, looseCosts, contacts, rooms, inbox] = await Promise.all([
+  const [byClass, jobs, looseCosts, contacts, rooms, inbox, archived] = await Promise.all([
     db.expense.groupBy({ by: ["classification"], where: fyWhere, _sum: { amount: true } }),
     db.job.findMany({
       where: { ...h, propertyId: c.property.id, archivedAt: null },
@@ -75,6 +78,7 @@ async function Jobs({ searchParams }: { searchParams: PageProps<"/jobs">["search
       select: { id: true, name: true },
     }),
     loadInbox(c.householdId),
+    archivedJobCounts(v),
   ])
   const sum = (k?: string) => byClass.filter((x) => !k || x.classification === k).reduce((a, x) => a + Number(x._sum.amount ?? 0), 0)
   const yearList = [...new Set([currentStart, ...years.map((y) => y.fy)])].sort((a, b) => b - a)
@@ -130,6 +134,7 @@ async function Jobs({ searchParams }: { searchParams: PageProps<"/jobs">["search
           body="Record renovations, repairs and installs with who did them, what they cost, and the receipts, quotes and certificates."
         />
       ) : null}
+      <ArchivedLink href="/jobs?archived=1" label={archived} />
     </>
   )
 }

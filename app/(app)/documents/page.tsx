@@ -19,6 +19,8 @@ import { editable } from "@/components/documents/editable"
 import { DocSearchBox } from "@/components/documents/doc-search"
 import { docPlaces, PLACE_SELECT } from "@/lib/doc-place"
 import { KindChips } from "./kind-chips"
+import { plural } from "@/lib/format"
+import { ArchivedDocuments, ArchivedLink, archivedDocumentCount } from "@/components/archived/archived-views"
 
 export default function DocumentsPage({ searchParams }: PageProps<"/documents">) {
   return (
@@ -45,9 +47,11 @@ export default function DocumentsPage({ searchParams }: PageProps<"/documents">)
 async function Documents({ searchParams }: { searchParams: PageProps<"/documents">["searchParams"] }) {
   const sp = await searchParams
   const c = await requireHousehold()
+  const v = { householdId: c.householdId, propertyId: c.property.id, userId: c.user.id, canEdit: atLeast(c.role, "MEMBER"), isAdmin: atLeast(c.role, "ADMIN") }
+  if (sp.archived === "1") return <ArchivedDocuments {...v} />
   const kind = DOC_KINDS.find((k) => k.id === sp.kind)?.id as DocumentKind | undefined
   const base = { householdId: c.householdId, archivedAt: null }
-  const [docs, counts, targets] = await Promise.all([
+  const [docs, counts, targets, archived] = await Promise.all([
     db.document.findMany({
       where: { ...base, ...(kind ? { kind } : {}) },
       orderBy: { createdAt: "desc" },
@@ -58,6 +62,7 @@ async function Documents({ searchParams }: { searchParams: PageProps<"/documents
     }),
     db.document.groupBy({ by: ["kind"], where: base, _count: true }),
     fileTargets(c.householdId, c.property.id),
+    archivedDocumentCount(v),
   ])
   const canEdit = atLeast(c.role, "MEMBER")
   const total = counts.reduce((a, x) => a + x._count, 0)
@@ -104,6 +109,7 @@ async function Documents({ searchParams }: { searchParams: PageProps<"/documents
           />
         )}
       </DocSearchBox>
+      <ArchivedLink href="/documents?archived=1" label={archived ? plural(archived, "archived document") : null} />
       {canEdit ? <AddLink targets={targets} openAdd={sp.add === "link"} /> : null}
     </>
   )
