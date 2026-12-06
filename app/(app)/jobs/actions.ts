@@ -3,11 +3,13 @@
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
 import { logActivity, requireHousehold } from "@/lib/dal"
+import { undoAdd, undoArchive } from "@/lib/undo"
 import { normaliseUrl } from "@/lib/documents"
 import { EXPENSE_CLASSES, JOB_STATUSES } from "@/lib/jobs"
 import { parseDay, parseMoney } from "@/lib/parse"
 import { money } from "@/lib/format"
 import type { ExpenseClass, JobStatus } from "@/generated/prisma/enums"
+import { atLeast } from "@/lib/roles"
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string }
 
@@ -110,7 +112,7 @@ export async function createJob(input: JobInput): Promise<Result<{ id: string }>
       spaces: { create: [...new Set(input.spaceIds)].map((spaceId) => ({ spaceId })) },
     },
   })
-  await logActivity(c, { action: "created", entityType: "Job", entityId: job.id, summary: `${c.user.name} added the job “${job.title}”` })
+  await logActivity(c, { action: "created", entityType: "Job", entityId: job.id, summary: `${c.user.name} added the job “${job.title}”`, undo: undoAdd("Job", job.id) })
   refresh(job.id)
   return { ok: true, id: job.id }
 }
@@ -127,7 +129,7 @@ export async function updateJob(id: string, input: JobInput): Promise<Result> {
     db.jobSpace.createMany({ data: [...new Set(input.spaceIds)].map((spaceId) => ({ jobId: id, spaceId })) }),
   ])
   if (job.status !== input.status) {
-    await logActivity(c, { action: "updated", entityType: "Job", entityId: id, summary: `${c.user.name} marked “${input.title.trim()}” ${input.status.toLowerCase().replace("_", " ")}` })
+    await logActivity(c, { action: "updated", entityType: "Job", entityId: id, summary: `${c.user.name} marked “${input.title.trim()}” ${input.status.toLowerCase().replace("_", " ")}`, undo: { op: "status", id, status: job.status } })
   }
   refresh(id)
   return { ok: true }
@@ -138,7 +140,7 @@ export async function setJobArchived(id: string, archived: boolean): Promise<Res
   const job = await db.job.findFirst({ where: { id, householdId: c.householdId } })
   if (!job) return { ok: false, error: "That job no longer exists." }
   await db.job.update({ where: { id }, data: { archivedAt: archived ? new Date() : null } })
-  await logActivity(c, { action: archived ? "archived" : "restored", entityType: "Job", entityId: id, summary: `${c.user.name} ${archived ? "archived" : "restored"} the job “${job.title}”` })
+  await logActivity(c, { action: archived ? "archived" : "restored", entityType: "Job", entityId: id, summary: `${c.user.name} ${archived ? "archived" : "restored"} the job “${job.title}”`, undo: undoArchive("Job", archived, id) })
   refresh(id)
   return { ok: true }
 }
@@ -199,6 +201,7 @@ export async function createExpense(input: ExpenseInput): Promise<Result<{ id: s
     entityType: "Expense",
     entityId: e.id,
     summary: `${c.user.name} added a ${money(e.amount, true)} cost${e.description ? ` for ${e.description}` : e.vendor ? ` from ${e.vendor}` : ""}`,
+    undo: undoAdd("Expense", e.id),
   })
   refresh(e.jobId)
   return { ok: true, id: e.id }
@@ -221,6 +224,48 @@ export async function setExpenseArchived(id: string, archived: boolean): Promise
   const e = await db.expense.findFirst({ where: { id, householdId: c.householdId } })
   if (!e) return { ok: false, error: "That cost no longer exists." }
   await db.expense.update({ where: { id }, data: { archivedAt: archived ? new Date() : null } })
+  await logActivity(c, {
+    action: archived ? "archived" : "restored",
+    entityType: "Expense",
+    entityId: id,
+    summary: `${c.user.name} ${archived ? "archived" : "restored"} the ${money(e.amount, true)} cost${costName(e)}`,
+    undo: undoArchive("Expense", archived, id),
+  })
   refresh(e.jobId)
+  return { ok: true }
+}
+
+const costName = (e: { description: string | null; vendor: string | null }) => (e.description ? ` for ${e.description}` : e.vendor ? ` from ${e.vendor}` : "")
+
+/**
+ * Deletes an archived job for good, from Jobs › Archived. Its costs stay (they're the money records), as costs
+ * with no job; paint it applied stays, just no longer tied to it; documents filed to it stay in Documents.
+ * Only the person who added it, or an Admin/Owner, can delete it.
+ */
+export async function deleteJob(id: string): Promise<Result> {
+  const c = await requireHousehold("MEMBER")
+  const job = await db.job.findFirst({ where: { id, householdId: c.householdId } })
+  if (!job) return { ok: false, error: "That job no longer exists." }
+  if (!job.archivedAt) return { ok: false, error: "Archive it first. Only archived jobs can be deleted." }
+  if (job.createdById !== c.user.id && !atLeast(c.role, "ADMIN")) return { ok: false, error: "Only the person who added it, or an admin, can delete it." }
+  await db.job.delete({ where: { id } })
+  await logActivity(c, { action: "deleted", entityType: "Job", entityId: id, summary: `${c.user.name} deleted the job “${job.title}”` })
+  revalidatePath("/", "layout")
+  return { ok: true }
+}
+
+/**
+ * Deletes an archived cost for good, from Jobs › Archived. Receipts filed to it stay in Documents; a service
+ * it paid for keeps its record. Only the person who added it, or an Admin/Owner, can delete it.
+ */
+export async function deleteExpense(id: string): Promise<Result> {
+  const c = await requireHousehold("MEMBER")
+  const e = await db.expense.findFirst({ where: { id, householdId: c.householdId } })
+  if (!e) return { ok: false, error: "That cost no longer exists." }
+  if (!e.archivedAt) return { ok: false, error: "Archive it first. Only archived costs can be deleted." }
+  if (e.createdById !== c.user.id && !atLeast(c.role, "ADMIN")) return { ok: false, error: "Only the person who added it, or an admin, can delete it." }
+  await db.expense.delete({ where: { id } })
+  await logActivity(c, { action: "deleted", entityType: "Expense", entityId: id, summary: `${c.user.name} deleted the ${money(e.amount, true)} cost${costName(e)}` })
+  revalidatePath("/", "layout")
   return { ok: true }
 }

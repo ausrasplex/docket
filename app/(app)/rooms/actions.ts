@@ -3,8 +3,11 @@
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
 import { logActivity, requireHousehold } from "@/lib/dal"
+import { undoAdd, undoArchive } from "@/lib/undo"
 import type { SpaceKind } from "@/generated/prisma/enums"
 import { uniqueRoomSlug } from "@/lib/slug"
+import { atLeast } from "@/lib/roles"
+import { removeStored } from "@/lib/storage"
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string }
 
@@ -40,7 +43,7 @@ export async function createSpace(input: SpaceInput): Promise<Result<{ id: strin
       sortOrder: (last._max.sortOrder ?? 0) + 1,
     },
   })
-  await logActivity(c, { action: "created", entityType: "Space", entityId: s.id, summary: `${c.user.name} added ${name}` })
+  await logActivity(c, { action: "created", entityType: "Space", entityId: s.id, summary: `${c.user.name} added ${name}`, undo: undoAdd("Space", s.id) })
   revalidatePath("/rooms")
   return { ok: true, id: s.id, slug: s.slug }
 }
@@ -70,7 +73,25 @@ export async function setSpaceArchived(id: string, archived: boolean): Promise<R
   const s = await db.space.findFirst({ where: { id, householdId: c.householdId } })
   if (!s) return { ok: false, error: "That room no longer exists." }
   await db.space.update({ where: { id }, data: { archivedAt: archived ? new Date() : null } })
-  await logActivity(c, { action: archived ? "archived" : "restored", entityType: "Space", entityId: id, summary: `${c.user.name} ${archived ? "archived" : "restored"} ${s.name}` })
+  await logActivity(c, { action: archived ? "archived" : "restored", entityType: "Space", entityId: id, summary: `${c.user.name} ${archived ? "archived" : "restored"} ${s.name}`, undo: undoArchive("Space", archived, id) })
   revalidatePath("/rooms", "layout")
+  return { ok: true }
+}
+
+/**
+ * Deletes an archived room for good, from Rooms › Archived. Its paint and finishes go with it (they belong to
+ * the room); items in it stay, with no room; rooms inside it move up a level; jobs just lose it from their
+ * rooms; documents filed to it stay in Documents. Rooms don't record who added them, so only an Admin/Owner can.
+ */
+export async function deleteSpace(id: string): Promise<Result> {
+  const c = await requireHousehold("MEMBER")
+  if (!atLeast(c.role, "ADMIN")) return { ok: false, error: "Only an admin can delete a room." }
+  const s = await db.space.findFirst({ where: { id, householdId: c.householdId } })
+  if (!s) return { ok: false, error: "That room no longer exists." }
+  if (!s.archivedAt) return { ok: false, error: "Archive it first. Only archived rooms can be deleted." }
+  await db.space.delete({ where: { id } })
+  if (s.coverCropKey) await removeStored(s.coverCropKey).catch(() => {})
+  await logActivity(c, { action: "deleted", entityType: "Space", entityId: id, summary: `${c.user.name} deleted ${s.name}` })
+  revalidatePath("/", "layout")
   return { ok: true }
 }

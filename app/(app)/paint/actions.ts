@@ -3,9 +3,11 @@
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
 import { logActivity, requireHousehold } from "@/lib/dal"
+import { undoAdd, undoArchive } from "@/lib/undo"
 import { normaliseUrl } from "@/lib/documents"
 import { FINISH_KINDS, SURFACES, normaliseHex } from "@/lib/finishes"
 import type { FinishKind, Surface } from "@/generated/prisma/enums"
+import { atLeast } from "@/lib/roles"
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string }
 
@@ -88,6 +90,7 @@ export async function createFinishes(input: FinishInput, spaceIds: string[]): Pr
     entityType: "Finish",
     entityId: created[0].id,
     summary: `${c.user.name} added ${name} to ${rooms.length === 1 ? rooms[0].name : `${rooms.length} rooms`}`,
+    undo: undoAdd("Finish", ...created.map((f) => f.id)),
   })
   refresh()
   return { ok: true, ids: created.map((f) => f.id) }
@@ -114,7 +117,25 @@ export async function setFinishArchived(id: string, archived: boolean): Promise<
   if (!f) return { ok: false, error: "That finish no longer exists." }
   await db.finish.update({ where: { id }, data: { archivedAt: archived ? new Date() : null } })
   const name = f.colourName ?? f.colourCode ?? f.product ?? "a finish"
-  await logActivity(c, { action: archived ? "archived" : "restored", entityType: "Finish", entityId: id, summary: `${c.user.name} ${archived ? "archived" : "restored"} ${name} in ${f.space.name}` })
+  await logActivity(c, { action: archived ? "archived" : "restored", entityType: "Finish", entityId: id, summary: `${c.user.name} ${archived ? "archived" : "restored"} ${name} in ${f.space.name}`, undo: undoArchive("Finish", archived, id) })
   refresh()
+  return { ok: true }
+}
+
+/**
+ * Deletes an archived paint or finish for good, from Paint › Archived. Documents filed to it stay in
+ * Documents. Only the person who added it, or an Admin/Owner, can delete it.
+ */
+export async function deleteFinish(id: string): Promise<Result> {
+  const c = await requireHousehold("MEMBER")
+  const f = await db.finish.findFirst({ where: { id, householdId: c.householdId }, include: { space: { select: { name: true } } } })
+  if (!f) return { ok: false, error: "That paint or finish no longer exists." }
+  if (!f.archivedAt) return { ok: false, error: "Archive it first. Only archived paint can be deleted." }
+  if (f.createdById !== c.user.id && !atLeast(c.role, "ADMIN")) return { ok: false, error: "Only the person who added it, or an admin, can delete it." }
+  await db.finish.delete({ where: { id } })
+  const name = f.colourName ?? f.colourCode ?? f.product ?? "a finish"
+  await logActivity(c, { action: "deleted", entityType: "Finish", entityId: id, summary: `${c.user.name} deleted ${name} from ${f.space.name}` })
+  refresh()
+  revalidatePath("/documents")
   return { ok: true }
 }

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
 import { logActivity, requireHousehold } from "@/lib/dal"
+import { undoAdd, undoArchive } from "@/lib/undo"
 import { normaliseUrl } from "@/lib/documents"
 import { atLeast } from "@/lib/roles"
 import { removeStored } from "@/lib/storage"
@@ -84,7 +85,14 @@ export async function fileTo(id: string, target: Target, label: string | null): 
   if (existing) await db.documentLink.update({ where: { id: existing.id }, data: { label: label?.trim() || null } })
   else await db.documentLink.create({ data: { documentId: id, ...linkData(target), label: label?.trim() || null } })
   if (target.type === "fixture") await shareFiled([target.id]) // and to the other copies of that item
-  await logActivity(c, { action: "linked", entityType: "Document", entityId: id, summary: `${c.user.name} filed “${doc.title}” to ${name}` })
+  await logActivity(c, {
+    action: "linked",
+    entityType: "Document",
+    entityId: id,
+    summary: `${c.user.name} filed “${doc.title}” to ${name}`,
+    // already filed there (only the label changed): nothing to take off
+    undo: existing ? undefined : { op: "filing", documentIds: [id], remove: [target], add: [] },
+  })
   refresh()
   revalidatePath("/fixtures", "layout")
   return { ok: true }
@@ -144,7 +152,13 @@ export async function setFiling(id: string, wanted: Target[], label: string | nu
 
   if (add.length) {
     const names = add.map((t) => options.find((o) => sameTarget(o, t))!.name)
-    await logActivity(c, { action: "linked", entityType: "Document", entityId: id, summary: `${c.user.name} filed “${doc.title}” to ${names.join(", ")}` })
+    await logActivity(c, {
+      action: "linked",
+      entityType: "Document",
+      entityId: id,
+      summary: `${c.user.name} filed “${doc.title}” to ${names.join(", ")}`,
+      undo: { op: "filing", documentIds: [id], remove: add, add: drop.map((x) => x.t!) },
+    })
   }
   refresh()
   revalidatePath("/fixtures", "layout")
@@ -186,6 +200,9 @@ export async function fileMany(ids: string[], target: Target): Promise<Result<{ 
   if (!name) return { ok: false, error: "That place no longer exists." }
   const docs = await db.document.findMany({ where: { id: { in: ids }, householdId: c.householdId }, select: { id: true, title: true } })
   if (!docs.length) return { ok: false, error: "Those documents no longer exist." }
+  // the ones already filed there stay filed on Undo
+  const already = await db.documentLink.findMany({ where: { documentId: { in: docs.map((d) => d.id) }, ...linkData(target) }, select: { documentId: true } })
+  const fresh = docs.filter((d) => !already.some((l) => l.documentId === d.id)).map((d) => d.id)
   await db.documentLink.createMany({ data: docs.map((d) => ({ documentId: d.id, ...linkData(target) })), skipDuplicates: true })
   if (target.type === "fixture") await shareFiled([target.id])
   await logActivity(c, {
@@ -193,6 +210,7 @@ export async function fileMany(ids: string[], target: Target): Promise<Result<{ 
     entityType: "Document",
     entityId: docs[0].id,
     summary: docs.length === 1 ? `${c.user.name} filed “${docs[0].title}” to ${name}` : `${c.user.name} filed ${docs.length} documents to ${name}`,
+    undo: fresh.length ? { op: "filing", documentIds: fresh, remove: [target], add: [] } : undefined,
   })
   refresh()
   revalidatePath("/fixtures", "layout")
@@ -219,7 +237,7 @@ export async function setDocumentArchived(id: string, archived: boolean): Promis
   const doc = await ownDoc(c.householdId, id)
   if (!doc) return { ok: false, error: "That document no longer exists." }
   await db.document.update({ where: { id }, data: { archivedAt: archived ? new Date() : null } })
-  await logActivity(c, { action: archived ? "archived" : "restored", entityType: "Document", entityId: id, summary: `${c.user.name} ${archived ? "archived" : "restored"} “${doc.title}”` })
+  await logActivity(c, { action: archived ? "archived" : "restored", entityType: "Document", entityId: id, summary: `${c.user.name} ${archived ? "archived" : "restored"} “${doc.title}”`, undo: undoArchive("Document", archived, id) })
   refresh()
   return { ok: true }
 }
@@ -269,7 +287,7 @@ export async function addWebLink(input: { url: string; title: string; kind: Docu
     },
   })
   if (input.target?.type === "fixture") await shareFiled([input.target.id])
-  await logActivity(c, { action: "created", entityType: "Document", entityId: doc.id, summary: `${c.user.name} added the link “${title}”` })
+  await logActivity(c, { action: "created", entityType: "Document", entityId: doc.id, summary: `${c.user.name} added the link “${title}”`, undo: undoAdd("Document", doc.id) })
   refresh()
   revalidatePath("/fixtures", "layout")
   return { ok: true, id: doc.id }

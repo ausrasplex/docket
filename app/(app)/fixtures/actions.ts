@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
 import { logActivity, requireHousehold } from "@/lib/dal"
+import { undoAdd, undoArchive } from "@/lib/undo"
 import { normaliseUrl } from "@/lib/documents"
 import type { FixtureCategory } from "@/generated/prisma/enums"
 import { CATEGORIES } from "@/lib/fixtures"
@@ -184,6 +185,7 @@ export async function createFixture(input: FixtureInput, parentId: string | null
     entityType: "Fixture",
     entityId: f.id,
     summary: parent ? `${c.user.name} added the part “${f.name}” to ${parent.name}` : `${c.user.name} added ${f.name}`,
+    undo: undoAdd("Fixture", f.id),
   })
   refresh()
   return { ok: true, id: f.id }
@@ -215,7 +217,7 @@ export async function setFixtureArchived(id: string, archived: boolean): Promise
   const f = await db.fixture.findFirst({ where: { id, householdId: c.householdId } })
   if (!f) return { ok: false, error: "That item no longer exists." }
   await db.fixture.update({ where: { id }, data: { archivedAt: archived ? new Date() : null } })
-  await logActivity(c, { action: archived ? "archived" : "restored", entityType: "Fixture", entityId: id, summary: `${c.user.name} ${archived ? "archived" : "restored"} ${f.name}` })
+  await logActivity(c, { action: archived ? "archived" : "restored", entityType: "Fixture", entityId: id, summary: `${c.user.name} ${archived ? "archived" : "restored"} ${f.name}`, undo: undoArchive("Fixture", archived, id) })
   refresh()
   return { ok: true }
 }

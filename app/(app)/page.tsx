@@ -13,6 +13,8 @@ import { Greeting, Today } from "@/components/shell/greeting"
 import { Initials } from "@/components/shell/initials"
 import { db } from "@/lib/db"
 import { requireHousehold } from "@/lib/dal"
+import { atLeast } from "@/lib/roles"
+import { UndoButton } from "@/components/shell/undo-button"
 import { financialYear, money, plural } from "@/lib/format"
 
 export default function HomePage() {
@@ -29,6 +31,7 @@ async function Home() {
   const fy = financialYear(now)
   const soon = new Date(now.getTime() + 90 * 24 * 3600 * 1000)
   const h = { householdId: c.householdId }
+  const canUndo = atLeast(c.role, "MEMBER")
 
   const [rooms, fixtures, expiring, spent, inbox, activity, upcoming] = await Promise.all([
     db.space.count({ where: { ...h, propertyId: c.property.id, archivedAt: null, kind: { not: "FLOOR" } } }),
@@ -112,11 +115,13 @@ async function Home() {
                 <div key={a.id} className="flex items-center gap-3 border-t border-line py-3 first:border-t-0">
                   <Initials name={a.user?.name ?? "?"} />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-sm font-semibold">{a.summary}</span>
+                    <span className={cn("text-sm font-semibold", a.undoneAt && "text-muted-foreground line-through")}>{a.summary}</span>
                     <time className="text-xs font-medium text-muted-foreground">
                       {a.createdAt.toLocaleString("en-AU", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+                      {a.undoneAt ? " · Undone" : null}
                     </time>
                   </span>
+                  {canUndo && a.undo != null && !a.undoneAt ? <UndoButton id={a.id} /> : null}
                 </div>
               ))}
             </CardContent>
