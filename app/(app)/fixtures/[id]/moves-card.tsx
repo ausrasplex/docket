@@ -10,6 +10,7 @@ import { DateInput } from "@/components/ui/date-input"
 import { Textarea } from "@/components/ui/textarea"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Drawer, FieldLabel } from "@/components/drawer"
+import { matching, SuggestionChips } from "@/components/form-bits"
 import { useIntent } from "@/components/shell/intent"
 import { DUE_TONE, type DueTone } from "@/lib/service"
 import { addMove, deleteMove, type MoveInput } from "../move-actions"
@@ -51,6 +52,7 @@ export function MovesCard({
   const lendIntent = useIntent("lend")
   const [mode, setMode] = useState<Mode | null>(lendIntent.hit && canEdit && !status.lentTo ? "LENT" : null)
   const [v, setV] = useState<MoveInput>(blank(mode ?? "MOVED"))
+  const [placeFocused, setPlaceFocused] = useState(false)
   const [pending, start] = useTransition()
   const set = <K extends keyof MoveInput>(k: K, val: MoveInput[K]) => setV((p) => ({ ...p, [k]: val }))
 
@@ -179,14 +181,19 @@ export function MovesCard({
       >
         {mode === "MOVED" ? (
           <FieldLabel label="Where To">
-            <Input value={v.place} onChange={(e) => set("place", e.target.value)} placeholder="Caravan, Mum's house, Garage" list="move-places" autoFocus />
+            <Input
+              value={v.place}
+              onChange={(e) => set("place", e.target.value)}
+              onFocus={() => setPlaceFocused(true)}
+              onBlur={() => setTimeout(() => setPlaceFocused(false), 150)}
+              placeholder="Caravan, Mum's house, Garage"
+              autoComplete="off"
+              autoFocus
+            />
+            {/* rooms and places it's been before, as chips like Store and Brand */}
+            {placeFocused ? <SuggestionChips options={matching(places, v.place)} onPick={(p) => set("place", p)} tone="t3" /> : null}
           </FieldLabel>
         ) : null}
-        <datalist id="move-places">
-          {places.map((p) => (
-            <option key={p} value={p} />
-          ))}
-        </datalist>
         {mode === "LENT" ? (
           <FieldLabel label="Lent To">
             <Input value={v.person} onChange={(e) => set("person", e.target.value)} placeholder="Sam next door" autoFocus />
