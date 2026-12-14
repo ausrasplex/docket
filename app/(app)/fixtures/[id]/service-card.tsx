@@ -8,6 +8,7 @@ import { toast } from "sonner"
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DateInput } from "@/components/ui/date-input"
 import { Textarea } from "@/components/ui/textarea"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import {
@@ -563,7 +564,7 @@ function RecordDrawer({
       </FieldLabel>
       <div className="grid grid-cols-2 gap-3">
         <FieldLabel label="Date">
-          <Input type="date" value={v.date ?? ""} onChange={(e) => set("date", e.target.value || null)} />
+          <DateInput value={v.date ?? ""} onChange={(e) => set("date", e.target.value || null)} />
         </FieldLabel>
         <FieldLabel label="Odometer (km)">
           <Input value={v.odometer} onChange={(e) => set("odometer", e.target.value)} inputMode="numeric" placeholder="Optional" />
@@ -733,7 +734,7 @@ function BookDrawer({ fixtureId, itemName, plans, open, onClose }: { fixtureId: 
         </div>
       </div>
       <FieldLabel label="Booked For">
-        <Input type="date" value={date} min={today()} onChange={(e) => setDate(e.target.value)} className="w-48" />
+        <DateInput value={date} min={today()} onChange={(e) => setDate(e.target.value)} />
       </FieldLabel>
       <FieldLabel label="Where or Who (optional)">
         <Input value={withWho} onChange={(e) => setWithWho(e.target.value)} placeholder="Ultra Tune Hornsby" />

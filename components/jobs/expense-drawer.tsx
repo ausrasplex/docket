@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DateInput } from "@/components/ui/date-input"
 import { Textarea } from "@/components/ui/textarea"
 import { Drawer, FieldLabel, OptionRow } from "@/components/drawer"
 import { Section } from "@/components/form-bits"
@@ -209,7 +210,7 @@ export function ExpenseDrawer({
           <Input value={v.amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="$" autoFocus={!editing} />
         </FieldLabel>
         <FieldLabel label="Date">
-          <Input type="date" value={v.date ?? ""} onChange={(e) => set("date", e.target.value || null)} />
+          <DateInput value={v.date ?? ""} onChange={(e) => set("date", e.target.value || null)} />
         </FieldLabel>
       </div>
       <label className="-mt-1 flex cursor-pointer items-center gap-2.5 text-sm font-semibold">

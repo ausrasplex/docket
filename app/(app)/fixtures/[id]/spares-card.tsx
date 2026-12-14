@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DateInput } from "@/components/ui/date-input"
 import { Textarea } from "@/components/ui/textarea"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Drawer, FieldLabel } from "@/components/drawer"
@@ -200,7 +201,7 @@ export function SparesCard({ fixtureId, name, spares, canEdit }: { fixtureId: st
                 <Input value={v.everyMonths} onChange={(e) => set("everyMonths", e.target.value)} inputMode="numeric" placeholder="When needed" />
               </FieldLabel>
               <FieldLabel label="Last Replaced (optional)">
-                <Input type="date" value={v.lastReplacedAt ?? ""} max={today()} onChange={(e) => set("lastReplacedAt", e.target.value || null)} />
+                <DateInput value={v.lastReplacedAt ?? ""} max={today()} onChange={(e) => set("lastReplacedAt", e.target.value || null)} />
               </FieldLabel>
             </div>
             <FieldLabel label="Notes (optional)">

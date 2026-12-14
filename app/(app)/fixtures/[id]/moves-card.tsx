@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DateInput } from "@/components/ui/date-input"
 import { Textarea } from "@/components/ui/textarea"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Drawer, FieldLabel } from "@/components/drawer"
@@ -193,11 +194,11 @@ export function MovesCard({
         ) : null}
         <div className="grid grid-cols-2 gap-3">
           <FieldLabel label={mode === "LENT" ? "Lent On" : mode === "RETURNED" ? "Given Back On" : "Moved On"}>
-            <Input type="date" value={v.date} max={today()} onChange={(e) => set("date", e.target.value)} />
+            <DateInput value={v.date} max={today()} onChange={(e) => set("date", e.target.value)} />
           </FieldLabel>
           {mode === "LENT" ? (
             <FieldLabel label="Due Back (optional)">
-              <Input type="date" value={v.dueBack ?? ""} min={v.date} onChange={(e) => set("dueBack", e.target.value || null)} />
+              <DateInput value={v.dueBack ?? ""} min={v.date} onChange={(e) => set("dueBack", e.target.value || null)} />
             </FieldLabel>
           ) : null}
         </div>

@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DateInput } from "@/components/ui/date-input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { Drawer, FieldLabel } from "@/components/drawer"
@@ -119,7 +120,7 @@ export function FileDrawer({
       <KindSelect value={kind} onChange={setKind} only={doc?.isLink ? undefined : (k) => k !== "SUPPORT"} />
 
       <FieldLabel label="Date on It (optional)" hint="The date on the receipt, invoice or certificate.">
-        <Input type="date" value={when} onChange={(e) => setWhen(e.target.value)} className="w-48" />
+        <DateInput value={when} onChange={(e) => setWhen(e.target.value)} />
       </FieldLabel>
 
       {loaded ? (

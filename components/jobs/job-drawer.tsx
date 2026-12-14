@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DateInput } from "@/components/ui/date-input"
 import { Textarea } from "@/components/ui/textarea"
 import { Drawer, FieldLabel } from "@/components/drawer"
 import { Section } from "@/components/form-bits"
@@ -93,10 +94,10 @@ export function JobDrawer({
       <Section title="Dates and Approvals" />
       <div className="grid grid-cols-2 gap-3">
         <FieldLabel label="Started">
-          <Input type="date" value={v.startedAt ?? ""} onChange={(e) => set("startedAt", e.target.value || null)} />
+          <DateInput value={v.startedAt ?? ""} onChange={(e) => set("startedAt", e.target.value || null)} />
         </FieldLabel>
         <FieldLabel label="Finished">
-          <Input type="date" value={v.finishedAt ?? ""} onChange={(e) => set("finishedAt", e.target.value || null)} />
+          <DateInput value={v.finishedAt ?? ""} onChange={(e) => set("finishedAt", e.target.value || null)} />
         </FieldLabel>
       </div>
       <FieldLabel label="Permit or Approval Number (optional)">
