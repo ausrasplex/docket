@@ -310,3 +310,15 @@ html body[data-scroll-locked] {
     margin: 14mm 12mm;
   }
 }
+
+/* An open dropdown's list: a soft shadow at the top or bottom edge while more options are hidden there, in place
+   of scroll arrows (which jump the list about on phones). The two surface-coloured covers scroll with the list
+   and hide each shadow once you reach that end. */
+@utility scroll-shadows {
+  background:
+    linear-gradient(var(--surface) 35%, transparent) top / 100% 28px no-repeat local,
+    linear-gradient(transparent, var(--surface) 65%) bottom / 100% 28px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgb(0 0 0 / 0.14), transparent) top / 100% 12px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgb(0 0 0 / 0.14), transparent) bottom / 100% 12px no-repeat scroll,
+    var(--surface);
+}

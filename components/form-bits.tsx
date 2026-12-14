@@ -44,6 +44,36 @@ export function Chip({ on, onClick, children }: { on: boolean; onClick: () => vo
 }
 
 /**
+ * Things you've typed before, as tappable chips under a text box (Store, Brand, Where To). Tapping one fills the
+ * box; the box keeps focus, so the keyboard stays up.
+ */
+export function SuggestionChips({ options, onPick, tone = "t2" }: { options: string[]; onPick: (v: string) => void; tone?: "t1" | "t2" | "t3" }) {
+  if (!options.length) return null
+  const colours = { t1: "bg-t1 hover:bg-a1", t2: "bg-t2 hover:bg-a2", t3: "bg-t3 hover:bg-a3" }[tone]
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      {options.map((o) => (
+        <button
+          key={o}
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => onPick(o)}
+          className={`min-h-9 cursor-pointer rounded-full px-3 text-[13px] font-semibold ${colours}`}
+        >
+          {o}
+        </button>
+      ))}
+    </span>
+  )
+}
+
+/** Suggestions matching what's typed, leaving out an exact match. */
+export function matching(options: string[], value: string, max = 8) {
+  const q = value.trim().toLowerCase()
+  return options.filter((o) => o.toLowerCase().includes(q) && o.toLowerCase() !== q).slice(0, max)
+}
+
+/**
  * Where it was bought: type a shop, and shops used before (on any item or paint) are offered underneath,
  * like brands. They're fetched the first time the field is used.
  */
@@ -72,21 +102,7 @@ export function StoreField({ value, onChange, placeholder = "Bunnings" }: { valu
         placeholder={placeholder}
         autoComplete="off"
       />
-      {focused && matches.length ? (
-        <span className="flex flex-wrap gap-1.5">
-          {matches.map((s) => (
-            <button
-              key={s}
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => onChange(s)}
-              className="min-h-9 cursor-pointer rounded-full bg-t2 px-3 text-[13px] font-semibold hover:bg-a2"
-            >
-              {s}
-            </button>
-          ))}
-        </span>
-      ) : null}
+      {focused ? <SuggestionChips options={matches} onPick={onChange} tone="t2" /> : null}
     </FieldLabel>
   )
 }
@@ -117,21 +133,7 @@ export function BrandField({
         placeholder={placeholder}
         autoComplete="off"
       />
-      {focused && matches.length ? (
-        <span className="flex flex-wrap gap-1.5">
-          {matches.map((b) => (
-            <button
-              key={b}
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => onChange(b)}
-              className="min-h-9 cursor-pointer rounded-full bg-t1 px-3 text-[13px] font-semibold hover:bg-a1"
-            >
-              {b}
-            </button>
-          ))}
-        </span>
-      ) : null}
+      {focused ? <SuggestionChips options={matches} onPick={onChange} tone="t1" /> : null}
     </FieldLabel>
   )
 }

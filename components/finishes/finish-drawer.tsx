@@ -6,6 +6,7 @@ import { Camera, FileUp, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DateInput } from "@/components/ui/date-input"
 import { Textarea } from "@/components/ui/textarea"
 import { Drawer, FieldLabel } from "@/components/drawer"
 import { BrandField, Section, StoreField } from "@/components/form-bits"
@@ -156,7 +157,7 @@ export function FinishDrawer({
       <Section title="Touch-Ups" />
       <div className="grid grid-cols-2 gap-3">
         <FieldLabel label="Applied">
-          <Input type="date" value={v.appliedAt ?? ""} onChange={(e) => set("appliedAt", e.target.value || null)} />
+          <DateInput value={v.appliedAt ?? ""} onChange={(e) => set("appliedAt", e.target.value || null)} />
         </FieldLabel>
         <FieldLabel label="Leftover">
           <Input value={v.leftoverLocation} onChange={(e) => set("leftoverLocation", e.target.value)} placeholder="Garage shelf, 2 L" />

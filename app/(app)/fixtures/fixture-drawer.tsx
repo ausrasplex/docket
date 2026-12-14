@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DateInput } from "@/components/ui/date-input"
 import { Textarea } from "@/components/ui/textarea"
 import { Drawer, FieldLabel } from "@/components/drawer"
 import { money } from "@/lib/format"
@@ -210,16 +211,14 @@ export function FixtureDrawer({
       <StoreField value={v.store} onChange={(s) => set("store", s)} placeholder="Bunnings, Tradelink" />
 
       <Section title="Dates and Warranty" />
-      <div className="grid grid-cols-2 gap-3">
-        <FieldLabel label="Bought">
-          <Input type="date" value={v.purchasedAt ?? ""} onChange={(e) => set("purchasedAt", e.target.value || null)} />
-        </FieldLabel>
-        <FieldLabel label="Installed">
-          <Input type="date" value={v.installedAt ?? ""} onChange={(e) => set("installedAt", e.target.value || null)} />
-        </FieldLabel>
-      </div>
+      <FieldLabel label="Bought">
+        <DateInput value={v.purchasedAt ?? ""} onChange={(e) => set("purchasedAt", e.target.value || null)} />
+      </FieldLabel>
+      <FieldLabel label="Installed">
+        <DateInput value={v.installedAt ?? ""} onChange={(e) => set("installedAt", e.target.value || null)} />
+      </FieldLabel>
       <FieldLabel label="Warranty Ends">
-        <Input type="date" value={v.warrantyExpiresAt ?? ""} onChange={(e) => set("warrantyExpiresAt", e.target.value || null)} />
+        <DateInput value={v.warrantyExpiresAt ?? ""} onChange={(e) => set("warrantyExpiresAt", e.target.value || null)} />
       </FieldLabel>
       <div className="-mt-2 flex flex-wrap gap-2">
         {[1, 2, 5, 7].map((n) => (
@@ -237,7 +236,7 @@ export function FixtureDrawer({
               <Input value={v.registration} onChange={(e) => set("registration", e.target.value)} placeholder="ABC123" autoCapitalize="characters" />
             </FieldLabel>
             <FieldLabel label="Rego Expires">
-              <Input type="date" value={v.registrationExpiresAt ?? ""} onChange={(e) => set("registrationExpiresAt", e.target.value || null)} />
+              <DateInput value={v.registrationExpiresAt ?? ""} onChange={(e) => set("registrationExpiresAt", e.target.value || null)} />
             </FieldLabel>
           </div>
           <FieldLabel label="VIN">
@@ -259,7 +258,7 @@ export function FixtureDrawer({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <FieldLabel label="Last Serviced">
-                  <Input type="date" value={svc.lastDate ?? ""} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setService("lastDate", e.target.value || null)} />
+                  <DateInput value={svc.lastDate ?? ""} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setService("lastDate", e.target.value || null)} />
                 </FieldLabel>
                 <FieldLabel label="At (Km)">
                   <Input value={svc.lastKm} onChange={(e) => setService("lastKm", e.target.value)} inputMode="numeric" placeholder="Optional" />
