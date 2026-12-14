@@ -94,7 +94,7 @@ export function PickerMenu({ label, multiple = true, className, children }: { la
         onKeyDown={moveFocus}
         className={cn(
           selectContentClass,
-          "max-h-[min(20rem,var(--radix-popover-content-available-height))] w-(--radix-popover-trigger-width) origin-(--radix-popover-content-transform-origin) p-1.5 outline-none",
+          "scroll-shadows max-h-[min(20rem,var(--radix-popover-content-available-height))] w-(--radix-popover-trigger-width) origin-(--radix-popover-content-transform-origin) p-1.5 outline-none",
           className
         )}
       >

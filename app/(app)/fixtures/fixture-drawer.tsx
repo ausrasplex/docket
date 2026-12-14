@@ -211,14 +211,12 @@ export function FixtureDrawer({
       <StoreField value={v.store} onChange={(s) => set("store", s)} placeholder="Bunnings, Tradelink" />
 
       <Section title="Dates and Warranty" />
-      <div className="grid grid-cols-2 gap-3">
-        <FieldLabel label="Bought">
-          <DateInput value={v.purchasedAt ?? ""} onChange={(e) => set("purchasedAt", e.target.value || null)} />
-        </FieldLabel>
-        <FieldLabel label="Installed">
-          <DateInput value={v.installedAt ?? ""} onChange={(e) => set("installedAt", e.target.value || null)} />
-        </FieldLabel>
-      </div>
+      <FieldLabel label="Bought">
+        <DateInput value={v.purchasedAt ?? ""} onChange={(e) => set("purchasedAt", e.target.value || null)} />
+      </FieldLabel>
+      <FieldLabel label="Installed">
+        <DateInput value={v.installedAt ?? ""} onChange={(e) => set("installedAt", e.target.value || null)} />
+      </FieldLabel>
       <FieldLabel label="Warranty Ends">
         <DateInput value={v.warrantyExpiresAt ?? ""} onChange={(e) => set("warrantyExpiresAt", e.target.value || null)} />
       </FieldLabel>
