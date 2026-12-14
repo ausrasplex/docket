@@ -27,6 +27,8 @@ export async function setWorksWith(id: string, withIds: string[]): Promise<Resul
   await db.$transaction([
     ...(remove.length ? [db.worksWith.deleteMany({ where: { OR: remove.map((x) => pair(id, x)) } })] : []),
     ...(add.length ? [db.worksWith.createMany({ data: add.map((x) => pair(id, x)), skipDuplicates: true })] : []),
+    // linking shows Works With on this item and the ones it's linked with, like adding a spare turns on Spares
+    ...(add.length ? [db.fixture.updateMany({ where: { id: { in: [id, ...add] }, worksWithEnabled: false }, data: { worksWithEnabled: true } })] : []),
   ])
   const names = found.filter((x) => add.includes(x.id)).map((x) => x.name)
   await logActivity(c, {

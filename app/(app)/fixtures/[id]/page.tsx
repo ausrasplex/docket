@@ -73,6 +73,7 @@ function toInput(f: {
   serviceEnabled: boolean
   partsEnabled: boolean
   sparesEnabled: boolean
+  worksWithEnabled: boolean
   notes: string | null
   registration: string | null
   vin: string | null
@@ -101,6 +102,7 @@ function toInput(f: {
     serviceEnabled: f.serviceEnabled,
     partsEnabled: f.partsEnabled,
     sparesEnabled: f.sparesEnabled,
+    worksWithEnabled: f.worksWithEnabled,
     notes: f.notes ?? "",
     registration: f.registration ?? "",
     vin: f.vin ?? "",
@@ -271,6 +273,20 @@ async function Fixture({ params }: { params: PageProps<"/fixtures/[id]">["params
   }))
   const copies = shareWith.filter((x) => x.inSet).length
 
+  const worksWithProps = {
+    id: f.id,
+    name: f.name,
+    canEdit,
+    items: worksWith.map((x) => ({
+      id: x.id,
+      name: x.name,
+      detail: [[x.brand?.name, x.model].filter(Boolean).join(" "), x.space?.name ?? (x.portable ? "Portable" : null)].filter(Boolean).join(" · "),
+      category: x.category,
+      src: itemPhotoSrc(x),
+      archived: !!x.archivedAt,
+      linked: linkedIds.includes(x.id),
+    })),
+  }
   return (
     <>
       <PageTitle>
@@ -427,28 +443,20 @@ async function Fixture({ params }: { params: PageProps<"/fixtures/[id]">["params
               </CardContent>
             </Card>
             ) : null}
-            <Card>
-              <CardHeader>
-                <CardTitle>Works With</CardTitle>
-                <CardDescription>Separate items it&apos;s used with, like a battery shared by cordless appliances.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <WorksWithList
-                  id={f.id}
-                  name={f.name}
-                  canEdit={canEdit}
-                  items={worksWith.map((x) => ({
-                    id: x.id,
-                    name: x.name,
-                    detail: [[x.brand?.name, x.model].filter(Boolean).join(" "), x.space?.name ?? (x.portable ? "Portable" : null)].filter(Boolean).join(" · "),
-                    category: x.category,
-                    src: itemPhotoSrc(x),
-                    archived: !!x.archivedAt,
-                    linked: linkedIds.includes(x.id),
-                  }))}
-                />
-              </CardContent>
-            </Card>
+            {f.worksWithEnabled ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Works With</CardTitle>
+                  <CardDescription>Separate items it&apos;s used with, like a battery shared by cordless appliances.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <WorksWithList {...worksWithProps} />
+                </CardContent>
+              </Card>
+            ) : (
+              // turned off: no card, but the ⋯ menu's Works With can still open the picker (linking turns it on)
+              <WorksWithList {...worksWithProps} pickerOnly />
+            )}
             {f.sparesEnabled ? (
               <Card>
                 <CardHeader>

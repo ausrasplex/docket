@@ -398,6 +398,8 @@ model Fixture {
   partsEnabled          Boolean  @default(true)
   /// shows the Spares and Consumables section (filters, bulbs, batteries); off by default
   sparesEnabled         Boolean  @default(false)
+  /// shows the Works With section (shared batteries, chargers); off by default, and turned on by linking items
+  worksWithEnabled      Boolean  @default(false)
 
   // where a portable thing is now, and who has it (kept up by its Moves and Loans log, lib/moves.ts)
   location    String? // "Caravan", "Mum's house"; null means its usual place

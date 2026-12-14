@@ -16,9 +16,10 @@ export type WorksWithItem = { id: string; name: string; detail: string; category
 
 /**
  * The items this one is used with but isn't part of: the battery that fits several cordless appliances,
- * a shared charger or remote. Each is its own item; the link shows on both pages.
+ * a shared charger or remote. Each is its own item; the link shows on both pages. With `pickerOnly` (Track Works
+ * With is off) only the picker is here, for the ⋯ menu's Works With; saving links turns the section on.
  */
-export function WorksWithList({ id, name, items, canEdit }: { id: string; name: string; items: WorksWithItem[]; canEdit: boolean }) {
+export function WorksWithList({ id, name, items, canEdit, pickerOnly = false }: { id: string; name: string; items: WorksWithItem[]; canEdit: boolean; pickerOnly?: boolean }) {
   const linked = items.filter((x) => x.linked && !x.archived)
   const intent = useIntent("works-with")
   const [open, setOpen] = useState(intent.hit && canEdit)
@@ -55,8 +56,8 @@ export function WorksWithList({ id, name, items, canEdit }: { id: string; name: 
     })
 
   return (
-    <div className="flex flex-col gap-3">
-      {linked.length ? (
+    <div className={cn("flex flex-col gap-3", pickerOnly && "contents")}>
+      {pickerOnly ? null : linked.length ? (
         <ul className="flex flex-col">
           {linked.map((x) => (
             <li key={x.id} className="border-t border-line first:border-t-0">
@@ -76,7 +77,7 @@ export function WorksWithList({ id, name, items, canEdit }: { id: string; name: 
           Nothing linked. Use this for things shared between items, like a cordless battery that fits several appliances, or a charger.
         </p>
       )}
-      {canEdit ? (
+      {canEdit && !pickerOnly ? (
         <Button variant="outline" className="self-start" onClick={openPicker}>
           <Link2 />
           {linked.length ? "Change Items" : "Choose Items"}
