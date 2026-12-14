@@ -88,6 +88,7 @@ export async function duplicateFixture(id: string, copies: DuplicateCopy[]): Pro
     serviceEnabled: x.serviceEnabled,
     partsEnabled: x.partsEnabled,
     sparesEnabled: x.sparesEnabled,
+    worksWithEnabled: x.worksWithEnabled,
     notes: x.notes,
     createdById: c.user.id,
     links: { create: x.links.map((l) => ({ documentId: l.documentId, label: l.label, sortOrder: l.sortOrder })) },

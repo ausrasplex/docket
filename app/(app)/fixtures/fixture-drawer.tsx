@@ -42,6 +42,7 @@ export const BLANK_FIXTURE: FixtureInput = {
   serviceEnabled: false,
   partsEnabled: false,
   sparesEnabled: false,
+  worksWithEnabled: false,
   replacementFromPrices: false,
   notes: "",
   registration: "",
@@ -352,6 +353,16 @@ export function FixtureDrawer({
           <span className="flex flex-col gap-0.5">
             <b className="text-sm">Track Spares</b>
             <span className="text-xs text-muted-foreground">Shows the Spares and Consumables section, for filters, bulbs, bags or batteries it gets through.</span>
+          </span>
+        </label>
+      ) : null}
+
+      {!isPart ? (
+        <label className="flex min-h-15 shrink-0 cursor-pointer items-center gap-3 rounded-xl bg-surface2 px-3.5 py-3">
+          <input type="checkbox" checked={v.worksWithEnabled} onChange={(e) => setV((p) => ({ ...p, worksWithEnabled: e.target.checked }))} className="size-5 flex-none accent-[var(--sel)]" />
+          <span className="flex flex-col gap-0.5">
+            <b className="text-sm">Track Works With</b>
+            <span className="text-xs text-muted-foreground">Shows the Works With section, for separate items it&apos;s used with, like a battery shared by cordless tools.</span>
           </span>
         </label>
       ) : null}
