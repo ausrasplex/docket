@@ -13,6 +13,7 @@ import { BLANK_FIXTURE, FixtureDrawer } from "./fixture-drawer"
 import { CategoryTile } from "@/components/fixtures/category-tile"
 import { DUE_TONE } from "@/lib/service"
 import { CardMenu } from "./card-menu"
+import { matches, useFixturesSearch } from "./fixtures-search"
 
 export type FixtureCard = {
   id: string
@@ -36,12 +37,26 @@ export type FixtureCard = {
   warranty: WarrantyState
   /** the lowest and highest recorded shop price, when it's tracked */
   prices: { low: number; high: number } | null
+  /** everything search looks in, lower-case: name, brand, model, serial, notes, category, room, its parts */
+  search: string
+}
+
+/** An archived item or part, for search's Include Archived. */
+export type ArchivedHit = {
+  id: string
+  name: string
+  category: FixtureCategory
+  photo: string | null
+  /** "Kitchen · Part of Dishwasher" */
+  detail: string
+  search: string
 }
 
 const WARRANTY_TONE = { ok: "bg-t3", soon: "bg-t2", expired: "bg-danger-soft text-danger", none: "" } as const
 
 export function FixturesList({
-  items,
+  items: allItems,
+  archived,
   rooms,
   brands,
   canEdit,
@@ -49,6 +64,7 @@ export function FixturesList({
   presetRoom,
 }: {
   items: FixtureCard[]
+  archived: ArchivedHit[]
   rooms: { id: string; name: string }[]
   brands: string[]
   canEdit: boolean
@@ -71,6 +87,12 @@ export function FixturesList({
     if (!o && openAdd) router.replace(withoutAdd(path, params), { scroll: false }) // drop ?add=1 so a refresh doesn't reopen it
   }
 
+  // searching (the header's Search) narrows the list to matches, keeping the room groups
+  const search = useFixturesSearch()
+  const q = search?.open ? search.q.trim() : ""
+  const items = q ? allItems.filter((i) => matches(i.search, q)) : allItems
+  const archivedHits = q && search?.archived ? archived.filter((a) => matches(a.search, q)) : []
+
   // grouped by room, in the rooms' own order; then portable items; items without a room last
   const groups = [
     ...rooms.map((r) => ({ id: r.id, name: r.name, list: items.filter((i) => i.roomId === r.id) })),
@@ -80,6 +102,11 @@ export function FixturesList({
 
   return (
     <>
+      {q && !groups.length && !archivedHits.length ? (
+        <p className="rounded-2xl bg-surface2 px-4 py-6 text-center text-sm font-medium text-muted-foreground">
+          No items match “{q}”.{search?.archived ? "" : " Turn on Include Archived (the box icon) to look in archived items too."}
+        </p>
+      ) : null}
       {groups.map((g) => (
         <section key={g.id} className="flex flex-col gap-3">
           <h2>{g.name}</h2>
@@ -159,6 +186,24 @@ export function FixturesList({
           </div>
         </section>
       ))}
+
+      {archivedHits.length ? (
+        <section className="flex flex-col gap-3">
+          <h2>Archived</h2>
+          <div className="grid grid-cols-1 gap-3 desk:grid-cols-3">
+            {archivedHits.map((a) => (
+              <Link key={a.id} href={`/fixtures/${a.id}`} className="lift group flex items-center gap-3 rounded-3xl bg-surface p-4">
+                <CategoryTile value={a.category} src={a.photo} />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-[15px] font-bold">{a.name}</span>
+                  <span className="truncate text-xs font-medium text-muted-foreground">{a.detail}</span>
+                </span>
+                <span className="flex-none rounded-full bg-surface2 px-2.5 py-1 text-xs font-semibold">Archived</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <FixtureDrawer open={open} onOpenChange={onOpenChange} initial={initial} rooms={rooms} brands={brands} />
     </>

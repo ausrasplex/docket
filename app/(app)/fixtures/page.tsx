@@ -9,10 +9,11 @@ import { EmptyState } from "@/components/shell/empty-state"
 import { Skeleton } from "@/components/ui/skeleton"
 import { db } from "@/lib/db"
 import { requireHousehold } from "@/lib/dal"
-import { warranty } from "@/lib/fixtures"
+import { category, warranty } from "@/lib/fixtures"
 import { date, plural } from "@/lib/format"
 import { atLeast } from "@/lib/roles"
 import { FixturesList } from "./fixtures-list"
+import { FixturesHeader, FixturesSearch } from "./fixtures-search"
 import { ArchivedList } from "./archived-list"
 import { comingUp } from "@/lib/coming-up"
 import { itemPhotoSrc } from "@/components/fixtures/category-tile"
@@ -20,32 +21,41 @@ import { itemPhotoSrc } from "@/components/fixtures/category-tile"
 export const metadata = { title: "Fixtures · Docket" }
 
 export default function FixturesPage({ searchParams }: PageProps<"/fixtures">) {
-  return (
+  const actions = (
     <>
-      <PageHeader
-        title="Fixtures"
-        actions={
-          <>
-            <Button asChild variant="outline" size="sm" className="max-desk:size-11 max-desk:px-0">
-              <Link href="/exports/insurance" title="Insurance Report">
-                <ShieldCheck />
-                <span className="max-desk:sr-only">Insurance Report</span>
-              </Link>
-            </Button>
-            <Suspense fallback={null}>
-              <MemberOnly>
-                <HeaderAction add="1" icon={<Plus />} label="Add Item" />
-              </MemberOnly>
-            </Suspense>
-          </>
-        }
-      />
-      <PageBody>
-        <Suspense fallback={<Skeleton className="h-64 rounded-3xl" />}>
-          <Fixtures searchParams={searchParams} />
-        </Suspense>
-      </PageBody>
+      <Button asChild variant="outline" size="sm" className="max-desk:size-11 max-desk:px-0">
+        <Link href="/exports/insurance" title="Insurance Report">
+          <ShieldCheck />
+          <span className="max-desk:sr-only">Insurance Report</span>
+        </Link>
+      </Button>
+      <Suspense fallback={null}>
+        <MemberOnly>
+          <HeaderAction add="1" icon={<Plus />} label="Add Item" />
+        </MemberOnly>
+      </Suspense>
     </>
+  )
+  const body = <Skeleton className="h-64 rounded-3xl" />
+  return (
+    // search reads the address (?q=), so it waits for it; until then, the plain header
+    <Suspense
+      fallback={
+        <>
+          <PageHeader title="Fixtures" actions={actions} />
+          <PageBody>{body}</PageBody>
+        </>
+      }
+    >
+      <FixturesSearch>
+        <FixturesHeader title="Fixtures" actions={actions} />
+        <PageBody>
+          <Suspense fallback={body}>
+            <Fixtures searchParams={searchParams} />
+          </Suspense>
+        </PageBody>
+      </FixturesSearch>
+    </Suspense>
   )
 }
 
@@ -54,7 +64,7 @@ async function Fixtures({ searchParams }: { searchParams: PageProps<"/fixtures">
   const c = await requireHousehold()
   if (sp.archived === "1") return <Archived householdId={c.householdId} propertyId={c.property.id} canEdit={atLeast(c.role, "MEMBER")} userId={c.user.id} isAdmin={atLeast(c.role, "ADMIN")} />
   const now = new Date()
-  const [items, rooms, brands, upcoming, archivedCount] = await Promise.all([
+  const [items, rooms, brands, upcoming, archived] = await Promise.all([
     db.fixture.findMany({
       where: { householdId: c.householdId, propertyId: c.property.id, archivedAt: null, parentId: null },
       orderBy: { name: "asc" },
@@ -62,7 +72,11 @@ async function Fixtures({ searchParams }: { searchParams: PageProps<"/fixtures">
         brand: { select: { name: true } },
         space: { select: { id: true, name: true } },
         cover: { select: { id: true, archivedAt: true } },
-        parts: { where: { archivedAt: null }, select: { warrantyExpiresAt: true, _count: { select: { links: true } } } },
+        parts: {
+          where: { archivedAt: null },
+          // name, model and serial, so search finds an item by its parts too
+          select: { warrantyExpiresAt: true, name: true, model: true, serial: true, brand: { select: { name: true } }, _count: { select: { links: true } } },
+        },
         // documents, and the items it Works With (either side of the pair; archived ones don't count)
         _count: { select: { links: true, worksWithA: { where: { b: { archivedAt: null } } }, worksWithB: { where: { a: { archivedAt: null } } } } },
         // the lowest and highest price recorded at any of its shops (lib/prices.ts)
@@ -76,8 +90,26 @@ async function Fixtures({ searchParams }: { searchParams: PageProps<"/fixtures">
     }),
     db.brand.findMany({ where: { householdId: c.householdId, archivedAt: null }, orderBy: { name: "asc" }, select: { name: true } }),
     comingUp(c.householdId, c.property.id, now),
-    db.fixture.count({ where: { householdId: c.householdId, propertyId: c.property.id, archivedAt: { not: null } } }),
+    // archived items and parts: counted for the Archived link, and searched with Include Archived
+    db.fixture.findMany({
+      where: { householdId: c.householdId, propertyId: c.property.id, archivedAt: { not: null } },
+      orderBy: { archivedAt: "desc" },
+      select: {
+        id: true,
+        name: true,
+        category: true,
+        model: true,
+        serial: true,
+        notes: true,
+        coverCropKey: true,
+        cover: { select: { id: true, archivedAt: true } },
+        brand: { select: { name: true } },
+        space: { select: { name: true } },
+        parent: { select: { name: true } },
+      },
+    }),
   ])
+  const archivedCount = archived.length
   // the most urgent thing per item (services, rego), shown as a chip (warranties have their own)
   const dueByItem = new Map<string, { tone: "soon" | "overdue"; text: string }>()
   for (const u of upcoming) {
@@ -116,8 +148,28 @@ async function Fixtures({ searchParams }: { searchParams: PageProps<"/fixtures">
             docs: f._count.links + f.parts.reduce((a, p) => a + p._count.links, 0),
             warranty: warranty(soonest, now),
             prices: priceRange(f.priceSources.flatMap((s) => s.checks.map((k) => Number(k.price.toString())))),
+            search: haystack(
+              f.name,
+              f.brand?.name,
+              f.model,
+              f.serial,
+              f.notes,
+              category(f.category).label,
+              f.space?.name,
+              f.portable ? "Portable" : null,
+              f.lentTo,
+              ...f.parts.flatMap((p) => [p.name, p.brand?.name, p.model, p.serial])
+            ),
           }
         })}
+        archived={archived.map((f) => ({
+          id: f.id,
+          name: f.name,
+          category: f.category,
+          photo: itemPhotoSrc(f),
+          detail: [[f.brand?.name, f.model].filter(Boolean).join(" "), f.space?.name, f.parent ? `Part of ${f.parent.name}` : null].filter(Boolean).join(" · ") || category(f.category).label,
+          search: haystack(f.name, f.brand?.name, f.model, f.serial, f.notes, category(f.category).label, f.space?.name, f.parent?.name),
+        }))}
       />
       {!items.length ? (
         <EmptyState
@@ -188,3 +240,6 @@ async function Archived({
 }
 
 const priceRange = (all: number[]) => (all.length ? { low: Math.min(...all), high: Math.max(...all) } : null)
+
+/** What search looks in for one item, lower-case, from its non-empty parts. */
+const haystack = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" ").toLowerCase()
