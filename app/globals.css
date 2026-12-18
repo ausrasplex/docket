@@ -11,6 +11,16 @@
  */
 
 @custom-variant dark (&:is(.dark *));
+/* Hover styles whenever any pointer can hover (a mouse), not just the main one. Tailwind's default checks only the
+   main pointer, so on a PC with a touchscreen Edge reports "can't hover" and every hover style disappeared even
+   with a mouse. Phones still get none (no sticky hover after a tap). */
+@custom-variant hover {
+  @media (any-hover: hover) {
+    &:hover {
+      @slot;
+    }
+  }
+}
 
 @theme inline {
   /* Folio tokens as Tailwind colours: bg-surface, text-ink, bg-a1, bg-hero, ring-sel … */
@@ -235,8 +245,8 @@ html body[data-scroll-locked] {
   .tabular, time, [data-money] { font-variant-numeric: tabular-nums; }
 }
 
-/* Hover only on devices that can hover, 0.15s like Folio */
-@media (hover: hover) {
+/* Hover only on devices that can hover (any pointer: a mouse on a touchscreen PC counts), 0.15s like Folio */
+@media (any-hover: hover) {
   a, button, summary { transition: background-color .15s ease, box-shadow .15s ease, border-color .15s ease, transform .15s ease, color .15s ease; }
   .lift:hover { transform: translateY(-2px); }
   .lift:hover .cardarrow { transform: translateX(4px); color: var(--ink); }
