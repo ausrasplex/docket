@@ -11,11 +11,12 @@
  */
 
 @custom-variant dark (&:is(.dark *));
-/* Hover styles whenever any pointer can hover (a mouse), not just the main one. Tailwind's default checks only the
-   main pointer, so on a PC with a touchscreen Edge reports "can't hover" and every hover style disappeared even
-   with a mouse. Phones still get none (no sticky hover after a tap). */
+/* Hover styles on any desktop-sized window, or wherever any pointer can hover. Tailwind's default checks only the
+   main pointer, and some desktop setups (a touchscreen PC, a remote desktop, a pen tablet) report no hover at all
+   in Edge, so every hover style disappeared even with a mouse. Phones (narrower than 861px, touch only) still get
+   none, so a tap doesn't leave a button stuck highlighted. Keep 861px in step with --breakpoint-desk. */
 @custom-variant hover {
-  @media (any-hover: hover) {
+  @media (any-hover: hover), (min-width: 861px) {
     &:hover {
       @slot;
     }
@@ -245,8 +246,8 @@ html body[data-scroll-locked] {
   .tabular, time, [data-money] { font-variant-numeric: tabular-nums; }
 }
 
-/* Hover only on devices that can hover (any pointer: a mouse on a touchscreen PC counts), 0.15s like Folio */
-@media (any-hover: hover) {
+/* Hover on desktop-sized windows and wherever any pointer can hover (as the hover variant above), 0.15s like Folio */
+@media (any-hover: hover), (min-width: 861px) {
   a, button, summary { transition: background-color .15s ease, box-shadow .15s ease, border-color .15s ease, transform .15s ease, color .15s ease; }
   .lift:hover { transform: translateY(-2px); }
   .lift:hover .cardarrow { transform: translateX(4px); color: var(--ink); }
