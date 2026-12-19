@@ -181,17 +181,19 @@ export function MovesCard({
       >
         {mode === "MOVED" ? (
           <FieldLabel label="Where To">
-            <Input
-              value={v.place}
-              onChange={(e) => set("place", e.target.value)}
-              onFocus={() => setPlaceFocused(true)}
-              onBlur={() => setTimeout(() => setPlaceFocused(false), 150)}
-              placeholder="Caravan, Mum's house, Garage"
-              autoComplete="off"
-              autoFocus
-            />
-            {/* rooms and places it's been before, as chips like Store and Brand */}
-            {placeFocused ? <SuggestionChips options={matching(places, v.place)} onPick={(p) => set("place", p)} tone="t3" /> : null}
+            <div className="relative">
+              <Input
+                value={v.place}
+                onChange={(e) => set("place", e.target.value)}
+                onFocus={() => setPlaceFocused(true)}
+                onBlur={() => setTimeout(() => setPlaceFocused(false), 150)}
+                placeholder="Caravan, Mum's house, Garage"
+                autoComplete="off"
+                autoFocus
+              />
+              {/* rooms and places it's been before, as chips like Store and Brand */}
+              {placeFocused ? <SuggestionChips options={matching(places, v.place)} onPick={(p) => set("place", p)} tone="t3" /> : null}
+            </div>
           </FieldLabel>
         ) : null}
         {mode === "LENT" ? (
