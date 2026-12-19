@@ -4,7 +4,7 @@ import { useState } from "react"
 import { FileText, FolderInput, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { FileDrawer, type EditableDoc } from "@/components/documents/file-drawer"
-import { docHref, docKind, LINK_ICON, viewHref } from "@/lib/documents"
+import { docKind, LINK_ICON, openProps, viewHref } from "@/lib/documents"
 import type { DocumentKind } from "@/generated/prisma/enums"
 import { ConfirmDelete } from "@/components/documents/doc-menu"
 
@@ -16,6 +16,7 @@ export type InboxItem = {
   documentDate: string | null
   hasThumb: boolean
   isPdf: boolean
+  mimeType: string | null
   isLink: boolean
   url: string | null
   when: string
@@ -35,8 +36,7 @@ export function Inbox({ items, canEdit }: { items: InboxItem[]; canEdit: boolean
           return (
             <div key={d.id} className="flex flex-col overflow-hidden rounded-3xl bg-surface">
               <a
-                href={d.isPdf && !d.isLink ? viewHref(d.id, { back: "/capture" }) : docHref(d)}
-                {...(d.isPdf && !d.isLink ? {} : { target: "_blank", rel: "noopener noreferrer" })}
+                {...(d.isPdf && !d.isLink ? { href: viewHref(d.id, { back: "/capture" }) } : openProps(d))}
                 className="block aspect-[4/3] bg-surface2"
               >
                 {d.hasThumb ? (
