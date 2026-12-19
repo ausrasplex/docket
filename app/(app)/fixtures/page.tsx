@@ -67,7 +67,8 @@ async function Fixtures({ searchParams }: { searchParams: PageProps<"/fixtures">
   const [items, rooms, brands, upcoming, archived] = await Promise.all([
     db.fixture.findMany({
       where: { householdId: c.householdId, propertyId: c.property.id, archivedAt: null, parentId: null },
-      orderBy: { name: "asc" },
+      // the Custom order (set with Edit Order), then by name
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       include: {
         brand: { select: { name: true } },
         space: { select: { id: true, name: true } },
@@ -141,6 +142,7 @@ async function Fixtures({ searchParams }: { searchParams: PageProps<"/fixtures">
             room: f.space?.name ?? null,
             roomId: f.space?.id ?? null,
             portable: f.portable,
+            createdAt: f.createdAt.toISOString(),
             parts: f.parts.length,
             serviceEnabled: f.serviceEnabled,
             lentTo: f.lentTo,
