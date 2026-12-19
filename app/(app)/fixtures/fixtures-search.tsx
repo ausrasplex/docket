@@ -1,11 +1,51 @@
 "use client"
 
-import { createContext, useContext, useEffect, useRef, useState } from "react"
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { useSearchParams } from "next/navigation"
-import { Archive, Search, X } from "lucide-react"
+import { Archive, Check, ListOrdered, Search, SlidersHorizontal, X } from "lucide-react"
+import type { FixtureCategory } from "@/generated/prisma/enums"
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/shell/page-header"
+
+export type RoomSort = "custom" | "name"
+export type ItemSort = "name" | "recent"
+export const ROOM_SORTS: { id: RoomSort; label: string }[] = [
+  { id: "custom", label: "Custom Order" },
+  { id: "name", label: "Name A–Z" },
+]
+export const ITEM_SORTS: { id: ItemSort; label: string }[] = [
+  { id: "name", label: "Name A–Z" },
+  { id: "recent", label: "Recently Added" },
+]
+
+/** A choice remembered on this device (localStorage), read without a server/browser mismatch. */
+function useStored<T extends string>(key: string, allowed: readonly T[], fallback: T): [T, (v: T) => void] {
+  const read = () => {
+    try {
+      const v = localStorage.getItem(key)
+      return (allowed as readonly string[]).includes(v ?? "") ? (v as T) : fallback
+    } catch {
+      return fallback
+    }
+  }
+  const subscribe = (on: () => void) => {
+    window.addEventListener(key, on)
+    window.addEventListener("storage", on)
+    return () => {
+      window.removeEventListener(key, on)
+      window.removeEventListener("storage", on)
+    }
+  }
+  const value = useSyncExternalStore(subscribe, read, () => fallback)
+  const set = (v: T) => {
+    try {
+      localStorage.setItem(key, v)
+    } catch {}
+    window.dispatchEvent(new Event(key))
+  }
+  return [value, set]
+}
 
 type SearchState = {
   /** the search bar is showing (in place of the title and buttons) */
@@ -16,6 +56,21 @@ type SearchState = {
   setOpen: (open: boolean) => void
   setQ: (q: string) => void
   setArchived: (archived: boolean) => void
+  /** Sort & Filter: room groups in your Custom Order or A–Z; items in each room A–Z or newest first */
+  roomSort: RoomSort
+  itemSort: ItemSort
+  setRoomSort: (v: RoomSort) => void
+  setItemSort: (v: ItemSort) => void
+  /** only this category, and only this room group (a room id, "portable" or "none") */
+  cat: FixtureCategory | null
+  room: string | null
+  setCat: (v: FixtureCategory | null) => void
+  setRoom: (v: string | null) => void
+  filtersOpen: boolean
+  setFiltersOpen: (v: boolean) => void
+  /** Edit Order: up/down arrows on the room headings */
+  editing: boolean
+  setEditing: (v: boolean) => void
 }
 
 const Ctx = createContext<SearchState | null>(null)
@@ -59,14 +114,70 @@ export function FixturesSearch({ children }: { children: React.ReactNode }) {
       keep({ q: "", archived: false })
     }
   }
-  return <Ctx.Provider value={{ open, q, archived, setOpen, setQ, setArchived }}>{children}</Ctx.Provider>
+  const [roomSort, setRoomSortStored] = useStored<RoomSort>("docket.fixtures.roomSort", ["custom", "name"], "custom")
+  const [itemSort, setItemSort] = useStored<ItemSort>("docket.fixtures.itemSort", ["name", "recent"], "name")
+  const [cat, setCatState] = useState<FixtureCategory | null>(null)
+  const [room, setRoomState] = useState<string | null>(null)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [editing, setEditingState] = useState(false)
+  // moving rooms shows every room, in Custom Order
+  const setEditing = (v: boolean) => {
+    setEditingState(v)
+    if (v) {
+      setCatState(null)
+      setRoomState(null)
+      setRoomSortStored("custom")
+      setOpen(false)
+    }
+  }
+  const setRoomSort = (v: RoomSort) => {
+    setRoomSortStored(v)
+    if (v !== "custom") setEditingState(false)
+  }
+  const setCat = (v: FixtureCategory | null) => {
+    setCatState(v)
+    if (v) setEditingState(false)
+  }
+  const setRoom = (v: string | null) => {
+    setRoomState(v)
+    if (v) setEditingState(false)
+  }
+  return (
+    <Ctx.Provider
+      value={{
+        open,
+        q,
+        archived,
+        setOpen: (v) => {
+          setOpen(v)
+          if (v) setEditingState(false)
+        },
+        setQ,
+        setArchived,
+        roomSort,
+        itemSort,
+        setRoomSort,
+        setItemSort,
+        cat,
+        room,
+        setCat,
+        setRoom,
+        filtersOpen,
+        setFiltersOpen,
+        editing,
+        setEditing,
+      }}
+    >
+      {children}
+    </Ctx.Provider>
+  )
 }
 
 /**
  * The Fixtures heading. Search (beside Insurance Report and Add Item) swaps the whole row for a full-width search
  * bar, with a toggle to include archived items; the X closes it and brings the title and buttons back.
  */
-export function FixturesHeader({ title, actions }: { title: string; actions: React.ReactNode }) {
+export function FixturesHeader({ title, actions, editOrder }: { title: string; actions: React.ReactNode; editOrder?: React.ReactNode }) {
   const s = useFixturesSearch()!
   const params = useSearchParams()
   const input = useRef<HTMLInputElement>(null)
@@ -82,10 +193,14 @@ export function FixturesHeader({ title, actions }: { title: string; actions: Rea
         actions={
           <>
             {params.get("archived") === "1" ? null : (
-              <Button variant="outline" size="sm" className="max-desk:size-11 max-desk:px-0" onClick={() => s.setOpen(true)} title="Search">
-                <Search />
-                <span className="max-desk:sr-only">Search</span>
-              </Button>
+              <>
+                <Button variant="outline" size="sm" className="max-desk:size-11 max-desk:px-0" onClick={() => s.setOpen(true)} title="Search">
+                  <Search />
+                  <span className="max-desk:sr-only">Search</span>
+                </Button>
+                <SortFilterButton />
+                {editOrder}
+              </>
             )}
             {actions}
           </>
@@ -136,4 +251,30 @@ export function FixturesHeader({ title, actions }: { title: string; actions: Rea
 export function matches(haystack: string, q: string) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean)
   return words.every((w) => haystack.includes(w))
+}
+
+/** Opens Sort & Filter; a dot shows while a filter is on. */
+function SortFilterButton() {
+  const s = useFixturesSearch()!
+  const on = !!s.cat || !!s.room
+  return (
+    <Button variant="outline" size="sm" className="relative max-desk:size-11 max-desk:px-0" onClick={() => s.setFiltersOpen(true)} title="Sort and filter">
+      <SlidersHorizontal />
+      <span className="max-desk:sr-only">Sort &amp; Filter</span>
+      {on ? <span aria-label="Filters on" className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-bg bg-sel" /> : null}
+    </Button>
+  )
+}
+
+/** Edit Order beside the header buttons (members): moves room groups up and down. Shown in Custom Order. */
+export function EditOrderButton() {
+  const s = useFixturesSearch()
+  const params = useSearchParams()
+  if (!s || s.open || s.roomSort !== "custom" || params.get("archived") === "1") return null
+  return (
+    <Button variant={s.editing ? "default" : "outline"} size="sm" className="max-desk:size-11 max-desk:px-0" onClick={() => s.setEditing(!s.editing)} title={s.editing ? "Done" : "Edit room order"}>
+      {s.editing ? <Check /> : <ListOrdered />}
+      <span className="max-desk:sr-only">{s.editing ? "Done" : "Edit Order"}</span>
+    </Button>
+  )
 }

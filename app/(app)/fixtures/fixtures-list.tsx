@@ -1,13 +1,15 @@
 "use client"
 
-import { useState, useSyncExternalStore, useTransition } from "react"
+import { useState, useTransition } from "react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronRight, DoorOpen, FileText, HandHelping, Link2, ListOrdered, Loader2, ShieldAlert, ShieldCheck, ShieldX, Tag } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronRight, FileText, HandHelping, Link2, Loader2, ShieldAlert, ShieldCheck, ShieldX, Tag, X } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { reorderFixtures } from "./actions"
+import { SelectItem } from "@/components/ui/select"
+import { reorderRooms } from "../rooms/actions"
+import { Drawer } from "@/components/drawer"
+import { Dropdown } from "@/components/dropdown"
 import { cn } from "cn"
 import { withoutAdd } from "@/components/shell/header-action"
 import { CATEGORIES, category, type WarrantyState } from "@/lib/fixtures"
@@ -17,7 +19,7 @@ import { BLANK_FIXTURE, FixtureDrawer } from "./fixture-drawer"
 import { CategoryTile } from "@/components/fixtures/category-tile"
 import { DUE_TONE } from "@/lib/service"
 import { CardMenu } from "./card-menu"
-import { matches, useFixturesSearch } from "./fixtures-search"
+import { ITEM_SORTS, matches, ROOM_SORTS, useFixturesSearch, type ItemSort, type RoomSort } from "./fixtures-search"
 
 export type FixtureCard = {
   id: string
@@ -58,30 +60,6 @@ export type ArchivedHit = {
   search: string
 }
 
-type SortKey = "custom" | "name" | "recent"
-const SORTS: { id: SortKey; label: string }[] = [
-  { id: "custom", label: "Custom Order" },
-  { id: "name", label: "Name A–Z" },
-  { id: "recent", label: "Recently Added" },
-]
-/** the last sort picked, per device */
-const SORT_KEY = "docket.fixtures.sort"
-function readSort(): SortKey {
-  try {
-    const v = localStorage.getItem(SORT_KEY)
-    return SORTS.some((x) => x.id === v) ? (v as SortKey) : "custom"
-  } catch {
-    return "custom"
-  }
-}
-function subscribeSort(onChange: () => void) {
-  window.addEventListener(SORT_KEY, onChange)
-  window.addEventListener("storage", onChange)
-  return () => {
-    window.removeEventListener(SORT_KEY, onChange)
-    window.removeEventListener("storage", onChange)
-  }
-}
 /** the room group an item is listed under */
 const groupOf = (i: { roomId: string | null; portable: boolean }) => i.roomId ?? (i.portable ? "portable" : "none")
 
@@ -124,162 +102,73 @@ export function FixturesList({
   const search = useFixturesSearch()
   const q = search?.open ? search.q.trim() : ""
   const found = q ? allItems.filter((i) => matches(i.search, q)) : allItems
+  const archivedHits = q && search?.archived ? archived.filter((a) => matches(a.search, q)) : []
 
-  // ── sort, filter and Custom order ──
-  // the sort you last picked, on this device (Custom until the page is in the browser)
-  const sort = useSyncExternalStore(subscribeSort, readSort, () => "custom" as SortKey)
-  const setSort = (v: SortKey) => {
-    if (v !== "custom") setEditing(false)
-    try {
-      localStorage.setItem(SORT_KEY, v)
-    } catch {}
-    window.dispatchEvent(new Event(SORT_KEY))
-  }
-  const [cat, setCat] = useState<FixtureCategory | null>(null)
-  const [room, setRoom] = useState<string>("all") // a room id, "portable", "none" or "all"
-  const [editing, setEditingState] = useState(false)
-  const setEditing = (v: boolean) => {
-    setEditingState(v)
-    if (v) {
-      setCat(null)
-      setRoom("all")
-    }
-  }
-  // the Custom order shown while moving items (saved after each move), until the page's own data catches up
-  const [order, setOrder] = useState<string[] | null>(null)
-  const [saving, startSave] = useTransition()
-  // items arrive in Custom order (sortOrder, then name); one added meanwhile goes at the end, one removed drops out
-  const ids = order
-    ? [...order.filter((id) => allItems.some((i) => i.id === id)), ...allItems.filter((i) => !order.includes(i.id)).map((i) => i.id)]
-    : allItems.map((i) => i.id)
-  const pos = new Map(ids.map((id, n) => [id, n]))
-  const by: Record<SortKey, (a: FixtureCard, b: FixtureCard) => number> = {
-    custom: (a, b) => (pos.get(a.id) ?? 0) - (pos.get(b.id) ?? 0),
+  // ── Sort & Filter (the header button) and Edit Order, shared with the header ──
+  const roomSort = search?.roomSort ?? "custom"
+  const itemSort = search?.itemSort ?? "name"
+  const cat = search?.cat ?? null
+  const room = search?.room ?? null
+  const editing = !!search?.editing
+  const byItem: Record<ItemSort, (a: FixtureCard, b: FixtureCard) => number> = {
     name: (a, b) => a.name.localeCompare(b.name, "en-AU", { numeric: true }),
     recent: (a, b) => b.createdAt.localeCompare(a.createdAt),
   }
-  const items = found.filter((i) => (!cat || i.category === cat) && (room === "all" || groupOf(i) === room)).sort(by[sort])
+  const items = found.filter((i) => (!cat || i.category === cat) && (!room || groupOf(i) === room)).sort(byItem[itemSort])
   const cats = CATEGORIES.filter((k) => allItems.some((i) => i.category === k.id))
   const roomChoices = [
     ...rooms.filter((r) => allItems.some((i) => i.roomId === r.id)).map((r) => ({ id: r.id, name: r.name })),
     ...(allItems.some((i) => groupOf(i) === "portable") ? [{ id: "portable", name: "Portable" }] : []),
     ...(allItems.some((i) => groupOf(i) === "none") ? [{ id: "none", name: "No Room" }] : []),
   ]
-  const filtered = !!cat || room !== "all"
+  const filtered = !!cat || !!room
 
-  /** Moves an item one place up or down within its room, and saves the order. */
-  const siblings = (id: string) => {
-    const me = allItems.find((i) => i.id === id)!
-    return allItems.filter((i) => groupOf(i) === groupOf(me)).sort(by.custom).map((i) => i.id)
-  }
+  // rooms arrive in the household's Custom Order; while moving them, the new order shows until the page catches up
+  const [order, setOrder] = useState<string[] | null>(null)
+  const [saving, startSave] = useTransition()
+  const roomIds = order ? [...order.filter((id) => rooms.some((r) => r.id === id)), ...rooms.filter((r) => !order.includes(r.id)).map((r) => r.id)] : rooms.map((r) => r.id)
+  const ordered = roomIds.map((id) => rooms.find((r) => r.id === id)!)
+  const roomList = roomSort === "name" ? [...rooms].sort((a, b) => a.name.localeCompare(b.name, "en-AU", { numeric: true })) : ordered
+
+  // grouped by room (Custom Order or A–Z); then portable items; items without a room last
+  const groups = [
+    ...roomList.map((r) => ({ id: r.id, name: r.name, list: items.filter((i) => i.roomId === r.id) })),
+    { id: "portable", name: "Portable", list: items.filter((i) => !i.roomId && i.portable) },
+    { id: "none", name: "No Room", list: items.filter((i) => !i.roomId && !i.portable) },
+  ].filter((g) => g.list.length)
+
+  /** Edit Order: moves a room group past the next room with items, and saves (floors and empty rooms keep their places). */
+  const shownRooms = groups.filter((g) => g.id !== "portable" && g.id !== "none").map((g) => g.id)
   const move = (id: string, dir: -1 | 1) => {
-    const sib = siblings(id)
-    const other = sib[sib.indexOf(id) + dir]
+    const other = shownRooms[shownRooms.indexOf(id) + dir]
     if (!other) return
-    const next = [...ids]
+    const next = [...roomIds]
     const a = next.indexOf(id)
     const b = next.indexOf(other)
     ;[next[a], next[b]] = [next[b], next[a]]
     setOrder(next)
     startSave(async () => {
-      const r = await reorderFixtures(next)
+      const r = await reorderRooms(next)
       if (!r.ok) {
         toast.error(r.error)
         setOrder(null)
       }
     })
   }
-  const canMove = (id: string, dir: -1 | 1) => {
-    const sib = siblings(id)
-    const n = sib.indexOf(id)
-    return dir === -1 ? n > 0 : n < sib.length - 1
-  }
-  const archivedHits = q && search?.archived ? archived.filter((a) => matches(a.search, q)) : []
-
-  // grouped by room, in the rooms' own order; then portable items; items without a room last
-  const groups = [
-    ...rooms.map((r) => ({ id: r.id, name: r.name, list: items.filter((i) => i.roomId === r.id) })),
-    { id: "portable", name: "Portable", list: items.filter((i) => !i.roomId && i.portable) },
-    { id: "none", name: "No Room", list: items.filter((i) => !i.roomId && !i.portable) },
-  ].filter((g) => g.list.length)
 
   return (
     <>
-      {allItems.length ? (
-        <div className="flex flex-col gap-3 desk:flex-row desk:items-center">
-          {cats.length > 1 ? (
-            <div role="group" aria-label="Filter by category" className="-mx-4 flex min-w-0 flex-1 gap-2 overflow-x-auto px-4 desk:mx-0 desk:flex-wrap desk:px-0">
-              {[{ id: null as FixtureCategory | null, label: "All" }, ...cats.map((k) => ({ id: k.id as FixtureCategory | null, label: k.label }))].map((c) => (
-                <button
-                  key={c.id ?? "all"}
-                  type="button"
-                  aria-pressed={c.id === cat}
-                  onClick={() => {
-                    setCat(c.id)
-                    setEditingState(false)
-                  }}
-                  className={cn(
-                    "flex min-h-11 flex-none cursor-pointer items-center rounded-full px-4 text-sm font-semibold whitespace-nowrap",
-                    c.id === cat ? "bg-primary text-primary-foreground" : "border border-outline bg-surface hover:bg-surface2"
-                  )}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <span className="hidden flex-1 desk:block" />
-          )}
-          <div className="flex flex-wrap items-center gap-2 desk:flex-nowrap">
-            {roomChoices.length > 1 ? (
-              <Select
-                value={room}
-                onValueChange={(v) => {
-                  setRoom(v)
-                  setEditingState(false)
-                }}
-              >
-                <SelectTrigger aria-label="Filter by room" className="h-11 min-w-0 flex-1 desk:w-44 desk:flex-none">
-                  <DoorOpen className="text-muted-foreground" />
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper">
-                  <SelectItem value="all">All Rooms</SelectItem>
-                  {roomChoices.map((r) => (
-                    <SelectItem key={r.id} value={r.id}>
-                      {r.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : null}
-            <Select value={sort} onValueChange={(v) => setSort(v as SortKey)}>
-              <SelectTrigger aria-label="Sort items" className="h-11 min-w-0 flex-1 desk:w-48 desk:flex-none">
-                <ArrowUpDown className="text-muted-foreground" />
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                {SORTS.map((x) => (
-                  <SelectItem key={x.id} value={x.id}>
-                    {x.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {canEdit && sort === "custom" && !q ? (
-              <Button variant={editing ? "default" : "outline"} className="h-11 flex-none" onClick={() => setEditing(!editing)}>
-                {editing ? <Check /> : <ListOrdered />}
-                {editing ? "Done" : "Edit Order"}
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
       {editing ? (
-        <p className="-mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
           {saving ? <Loader2 className="size-4 animate-spin" /> : null}
-          Move items with the arrows, within each room. This order is shared with everyone in the household.
+          Move rooms with the arrows. This order is shared with everyone and used wherever rooms are listed.
         </p>
+      ) : filtered ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="font-semibold text-muted-foreground">Showing</span>
+          {cat ? <FilterChip label={category(cat).label} onClear={() => search?.setCat(null)} /> : null}
+          {room ? <FilterChip label={roomChoices.find((r) => r.id === room)?.name ?? "Room"} onClear={() => search?.setRoom(null)} /> : null}
+        </div>
       ) : null}
       {filtered && !q && !groups.length ? (
         <p className="rounded-2xl bg-surface2 px-4 py-6 text-center text-sm font-medium text-muted-foreground">No items match those filters.</p>
@@ -291,14 +180,26 @@ export function FixturesList({
       ) : null}
       {groups.map((g) => (
         <section key={g.id} className="flex flex-col gap-3">
-          <h2>{g.name}</h2>
+          <h2 className="flex min-h-9 items-center justify-between gap-3">
+            <span className="min-w-0 flex-1">{g.name}</span>
+            {editing && shownRooms.includes(g.id) ? (
+              <span className="flex flex-none gap-1">
+                <Button variant="outline" size="icon-sm" disabled={shownRooms.indexOf(g.id) === 0} onClick={() => move(g.id, -1)} aria-label={`Move ${g.name} up`}>
+                  <ArrowUp />
+                </Button>
+                <Button variant="outline" size="icon-sm" disabled={shownRooms.indexOf(g.id) === shownRooms.length - 1} onClick={() => move(g.id, 1)} aria-label={`Move ${g.name} down`}>
+                  <ArrowDown />
+                </Button>
+              </span>
+            ) : null}
+          </h2>
           <div className="grid grid-cols-1 gap-3 desk:grid-cols-3">
             {g.list.map((f) => {
               const c = category(f.category)
               return (
                 <div key={f.id} className="relative">
                 <CardShell editing={editing} href={`/fixtures/${f.id}`}>
-                  <div className={cn("flex items-center gap-3", canEdit && (editing ? "pr-20" : "pr-9"))}>
+                  <div className={cn("flex items-center gap-3", canEdit && !editing && "pr-9")}>
                     <CategoryTile value={f.category} src={f.photo} />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-[15px] font-bold">{f.name}</span>
@@ -357,16 +258,7 @@ export function FixturesList({
                   </div>
                 </CardShell>
                 {/* outside the link, so opening the menu doesn't open the item */}
-                {editing ? (
-                  <span className="absolute top-3.5 right-3 flex gap-1">
-                    <Button variant="outline" size="icon-sm" disabled={!canMove(f.id, -1)} onClick={() => move(f.id, -1)} aria-label={`Move ${f.name} up`}>
-                      <ArrowUp />
-                    </Button>
-                    <Button variant="outline" size="icon-sm" disabled={!canMove(f.id, 1)} onClick={() => move(f.id, 1)} aria-label={`Move ${f.name} down`}>
-                      <ArrowDown />
-                    </Button>
-                  </span>
-                ) : canEdit ? (
+                {canEdit && !editing ? (
                   <div className="absolute top-4 right-3">
                     <CardMenu id={f.id} name={f.name} serviceEnabled={f.serviceEnabled} canLend={f.portable && !f.lentTo} />
                   </div>
@@ -396,6 +288,7 @@ export function FixturesList({
         </section>
       ) : null}
 
+      {search ? <SortFilterDrawer cats={cats.map((k) => ({ id: k.id, label: k.label }))} rooms={roomChoices} /> : null}
       <FixtureDrawer open={open} onOpenChange={onOpenChange} initial={initial} rooms={rooms} brands={brands} />
     </>
   )
@@ -415,5 +308,90 @@ function CardShell({ editing, href, children }: { editing: boolean; href: string
     <Link href={href} className={cn("lift group", cls)}>
       {children}
     </Link>
+  )
+}
+
+/** A filter that's on, shown above the list with an × to clear it. */
+function FilterChip({ label, onClear }: { label: string; onClear: () => void }) {
+  return (
+    <span className="flex min-h-9 items-center gap-1 rounded-full bg-sel-soft pr-1 pl-3 font-semibold">
+      {label}
+      <button type="button" onClick={onClear} aria-label={`Clear ${label}`} className="flex size-7 cursor-pointer items-center justify-center rounded-full hover:bg-black/10">
+        <X className="size-3.5" />
+      </button>
+    </span>
+  )
+}
+
+/** Sort & Filter (the header button): how rooms and items are ordered, and which category or room to show. */
+function SortFilterDrawer({ cats, rooms }: { cats: { id: FixtureCategory; label: string }[]; rooms: { id: string; name: string }[] }) {
+  const s = useFixturesSearch()!
+  const chip = (on: boolean) =>
+    cn("flex min-h-11 flex-none cursor-pointer items-center rounded-full px-4 text-sm font-semibold whitespace-nowrap", on ? "bg-primary text-primary-foreground" : "border border-outline bg-surface hover:bg-surface2")
+  return (
+    <Drawer
+      open={s.filtersOpen}
+      onOpenChange={s.setFiltersOpen}
+      title="Sort & Filter"
+      footer={
+        <>
+          <Button
+            variant="outline"
+            className="flex-1"
+            onClick={() => {
+              s.setCat(null)
+              s.setRoom(null)
+              s.setRoomSort("custom")
+              s.setItemSort("name")
+            }}
+          >
+            Reset
+          </Button>
+          <Button className="flex-1" onClick={() => s.setFiltersOpen(false)}>
+            Done
+          </Button>
+        </>
+      }
+    >
+      <Dropdown label="Rooms In" value={s.roomSort} onChange={(v) => s.setRoomSort(v as RoomSort)}>
+        {ROOM_SORTS.map((x) => (
+          <SelectItem key={x.id} value={x.id}>
+            {x.label}
+          </SelectItem>
+        ))}
+      </Dropdown>
+      <Dropdown label="Items in Each Room" value={s.itemSort} onChange={(v) => s.setItemSort(v as ItemSort)}>
+        {ITEM_SORTS.map((x) => (
+          <SelectItem key={x.id} value={x.id}>
+            {x.label}
+          </SelectItem>
+        ))}
+      </Dropdown>
+      {rooms.length > 1 ? (
+        <Dropdown label="Room" value={s.room ?? "all"} onChange={(v) => s.setRoom(v === "all" ? null : v)}>
+          <SelectItem value="all">All Rooms</SelectItem>
+          {rooms.map((r) => (
+            <SelectItem key={r.id} value={r.id}>
+              {r.name}
+            </SelectItem>
+          ))}
+        </Dropdown>
+      ) : null}
+      {cats.length > 1 ? (
+        <div role="group" aria-label="Category" className="flex flex-col gap-1.5">
+          <span className="text-[13px] font-bold text-muted-foreground">Category</span>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" aria-pressed={!s.cat} onClick={() => s.setCat(null)} className={chip(!s.cat)}>
+              All
+            </button>
+            {cats.map((c) => (
+              <button key={c.id} type="button" aria-pressed={s.cat === c.id} onClick={() => s.setCat(c.id)} className={chip(s.cat === c.id)}>
+                {c.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </Drawer>
   )
 }
