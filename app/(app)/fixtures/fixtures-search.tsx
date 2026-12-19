@@ -110,7 +110,7 @@ export function FixturesHeader({ title, actions }: { title: string; actions: Rea
             placeholder="Search items, serials, rooms…"
             aria-label="Search items"
             enterKeyHint="search"
-            className="h-12 w-full rounded-md border border-line bg-surface2 pr-3 pl-10 text-base text-ink outline-none placeholder:text-muted-foreground focus-visible:border-sel focus-visible:ring-2 focus-visible:ring-sel-soft [&::-webkit-search-cancel-button]:hidden"
+            className="h-11 w-full rounded-md border border-line bg-surface2 pr-3 pl-10 text-base text-ink outline-none placeholder:text-muted-foreground focus-visible:border-sel focus-visible:ring-2 focus-visible:ring-sel-soft [&::-webkit-search-cancel-button]:hidden"
           />
         </div>
         <Button
@@ -119,12 +119,12 @@ export function FixturesHeader({ title, actions }: { title: string; actions: Rea
           aria-pressed={s.archived}
           onClick={() => s.setArchived(!s.archived)}
           title={s.archived ? "Including archived items" : "Include archived items"}
-          className={cn("h-12 max-desk:w-12 max-desk:px-0", s.archived && "border-sel bg-sel-soft text-ink hover:bg-sel-soft")}
+          className={cn("h-11 max-desk:w-11 max-desk:px-0", s.archived && "border-sel bg-sel-soft text-ink hover:bg-sel-soft")}
         >
           <Archive />
           <span className="max-desk:sr-only">Include Archived</span>
         </Button>
-        <Button variant="outline" size="sm" className="size-12 px-0" onClick={() => s.setOpen(false)} aria-label="Close search" title="Close search">
+        <Button variant="outline" size="sm" className="size-11 px-0" onClick={() => s.setOpen(false)} aria-label="Close search" title="Close search">
           <X />
         </Button>
       </div>
