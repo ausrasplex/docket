@@ -43,7 +43,7 @@ export const BLANK_FIXTURE: FixtureInput = {
   partsEnabled: false,
   sparesEnabled: false,
   worksWithEnabled: false,
-  pricesEnabled: true,
+  pricesEnabled: false,
   replacementFromPrices: false,
   notes: "",
   registration: "",
