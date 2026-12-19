@@ -95,3 +95,17 @@ export async function deleteSpace(id: string): Promise<Result> {
   revalidatePath("/", "layout")
   return { ok: true }
 }
+
+/**
+ * Saves the Rooms page's Custom order: `ids` is every room and floor on this property in the order wanted (as the
+ * page shows them, floors among them). It's one order for the household, used wherever rooms are listed
+ * (Fixtures' room groups, room dropdowns), since they all sort by sortOrder.
+ */
+export async function reorderSpaces(ids: string[]): Promise<Result> {
+  const c = await requireHousehold("MEMBER")
+  const mine = await db.space.findMany({ where: { householdId: c.householdId, propertyId: c.property.id, id: { in: ids } }, select: { id: true } })
+  if (mine.length !== new Set(ids).size) return { ok: false, error: "Some of those rooms no longer exist. Refresh and try again." }
+  await db.$transaction(ids.map((id, i) => db.space.update({ where: { id }, data: { sortOrder: i + 1 } })))
+  revalidatePath("/", "layout")
+  return { ok: true }
+}

@@ -75,6 +75,7 @@ async function Rooms({ searchParams }: { searchParams: PageProps<"/rooms">["sear
           name: s.name,
           kind: s.kind,
           parentId: s.parentId,
+          createdAt: s.createdAt.toISOString(),
           fixtures: s._count.fixtures,
           finishes: s._count.finishes,
           swatches: s.finishes.map((f) => ({
