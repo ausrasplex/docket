@@ -100,10 +100,11 @@ export function ServiceCard({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Routines */}
-      <div className="flex flex-col gap-1">
-        <h3 className="text-[15px] font-bold">Routines</h3>
-        {plans.length ? (
+      {/* Routines and the log show once they have something in them; until then just the buttons below */}
+      {!plans.length && !records.length && !canEdit ? <p className="text-sm text-muted-foreground">Nothing logged yet.</p> : null}
+      {plans.length ? (
+        <div className="flex flex-col gap-1">
+          <h3 className="text-[15px] font-bold">Routines</h3>
           <ul className="flex flex-col">
             {plans.map((p) => (
               <li key={p.id} className="flex items-center gap-3 border-t border-line py-3 first:border-t-0">
@@ -200,23 +201,21 @@ export function ServiceCard({
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="py-1 text-sm text-muted-foreground">No routines yet. Add one to see when the next service is due.</p>
-        )}
-      </div>
+        </div>
+      ) : null}
 
       {/* Log */}
-      <div className="flex flex-col gap-1">
-        <h3 className="flex items-center gap-2 text-[15px] font-bold">
-          Service Log
-          {odometer != null ? (
-            <span className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
-              <Gauge className="size-3.5" />
-              {formatKm(odometer)}
-            </span>
-          ) : null}
-        </h3>
-        {records.length ? (
+      {records.length ? (
+        <div className="flex flex-col gap-1">
+          <h3 className="flex items-center gap-2 text-[15px] font-bold">
+            Service Log
+            {odometer != null ? (
+              <span className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
+                <Gauge className="size-3.5" />
+                {formatKm(odometer)}
+              </span>
+            ) : null}
+          </h3>
           <ul className="flex flex-col">
             {records.map((r) => (
               <li key={r.id} className="flex items-start gap-3 border-t border-line py-3 first:border-t-0">
@@ -267,10 +266,8 @@ export function ServiceCard({
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="py-1 text-sm text-muted-foreground">Nothing logged yet.</p>
-        )}
-      </div>
+        </div>
+      ) : null}
 
       {canEdit ? (
         <div className="flex flex-wrap gap-2">
