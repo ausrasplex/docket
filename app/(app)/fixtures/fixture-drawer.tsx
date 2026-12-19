@@ -10,7 +10,7 @@ import { DateInput } from "@/components/ui/date-input"
 import { Textarea } from "@/components/ui/textarea"
 import { Drawer, FieldLabel } from "@/components/drawer"
 import { money } from "@/lib/format"
-import { BrandField, Section, StoreField } from "@/components/form-bits"
+import { BrandField, Section, StoreField, TagField } from "@/components/form-bits"
 import { SelectItem, SelectSeparator } from "@/components/ui/select"
 import { Dropdown } from "@/components/dropdown"
 import { CATEGORIES } from "@/lib/fixtures"
@@ -201,14 +201,8 @@ export function FixtureDrawer({
         <Input value={v.productUrl} onChange={(e) => set("productUrl", e.target.value)} placeholder="daikin.com.au/products/…" inputMode="url" />
       </FieldLabel>
 
-      <div className="grid grid-cols-2 gap-3">
-        <FieldLabel label="Colour / Finish">
-          <Input value={v.colour} onChange={(e) => set("colour", e.target.value)} placeholder="White, brushed nickel" />
-        </FieldLabel>
-        <FieldLabel label="Size">
-          <Input value={v.size} onChange={(e) => set("size", e.target.value)} placeholder="90mm cutout, 8kW" />
-        </FieldLabel>
-      </div>
+      <TagField label="Colour / Finish" field="colour" value={v.colour} onChange={(x) => set("colour", x)} placeholder="Silver, brushed nickel" tone="t1" />
+      <TagField label="Size" field="size" value={v.size} onChange={(x) => set("size", x)} placeholder="100mm wide, 8kW" tone="t3" />
       <StoreField value={v.store} onChange={(s) => set("store", s)} placeholder="Bunnings, Tradelink" />
 
       <Section title="Dates and Warranty" />
