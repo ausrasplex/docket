@@ -43,6 +43,7 @@ export const BLANK_FIXTURE: FixtureInput = {
   partsEnabled: false,
   sparesEnabled: false,
   worksWithEnabled: false,
+  pricesEnabled: false,
   replacementFromPrices: false,
   notes: "",
   registration: "",
@@ -360,6 +361,14 @@ export function FixtureDrawer({
           </span>
         </label>
       ) : null}
+
+      <label className="flex min-h-15 shrink-0 cursor-pointer items-center gap-3 rounded-xl bg-surface2 px-3.5 py-3">
+        <input type="checkbox" checked={v.pricesEnabled} onChange={(e) => setV((p) => ({ ...p, pricesEnabled: e.target.checked }))} className="size-5 flex-none accent-[var(--sel)]" />
+        <span className="flex flex-col gap-0.5">
+          <b className="text-sm">Track Prices</b>
+          <span className="text-xs text-muted-foreground">Shows the Prices section and checks its shops for price changes. Turning it off pauses the checks; shops and price history are kept.</span>
+        </span>
+      </label>
 
       <FieldLabel label="Notes (optional)">
         <Textarea value={v.notes} onChange={(e) => set("notes", e.target.value)} placeholder="Filter sizes, settings, quirks" />

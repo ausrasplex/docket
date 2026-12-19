@@ -400,6 +400,9 @@ model Fixture {
   sparesEnabled         Boolean  @default(false)
   /// shows the Works With section (shared batteries, chargers); off by default, and turned on by linking items
   worksWithEnabled      Boolean  @default(false)
+  /// shows the Prices section and keeps checking its shops; off hides it and pauses checks (shops and history kept).
+  /// Off for new items; items from before the setting existed were switched on by its migration.
+  pricesEnabled         Boolean  @default(false)
 
   // where a portable thing is now, and who has it (kept up by its Moves and Loans log, lib/moves.ts)
   location    String? // "Caravan", "Mum's house"; null means its usual place

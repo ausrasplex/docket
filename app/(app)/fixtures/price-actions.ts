@@ -42,6 +42,8 @@ export async function addPriceSource(fixtureId: string, input: PriceSourceInput)
   if ("error" in v) return { ok: false, error: v.error! }
   if (await db.priceSource.findFirst({ where: { fixtureId, url: v.url } })) return { ok: false, error: "That page is already tracked for this item." }
   const s = await db.priceSource.create({ data: { householdId: c.householdId, fixtureId, ...v, createdById: c.user.id } })
+  // adding a shop means tracking its price, like adding a spare turns on Spares
+  await db.fixture.updateMany({ where: { id: fixtureId, pricesEnabled: false }, data: { pricesEnabled: true } })
   await logActivity(c, { action: "created", entityType: "fixture", entityId: f.id, summary: `Tracking the price of ${f.name} at ${v.label ?? siteName(v.url)}` })
   // the first check straight away, so a page that can't be read says so now rather than next week
   const r = await checkSource(s.id)

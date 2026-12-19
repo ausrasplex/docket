@@ -73,7 +73,8 @@ export async function resyncSource(id: string) {
 function dueWhere(now: Date) {
   const ago = (days: number) => new Date(now.getTime() - days * DAY)
   return {
-    fixture: { archivedAt: null },
+    // Track Prices off pauses an item's checks
+    fixture: { archivedAt: null, pricesEnabled: true },
     OR: [
       { lastCheckedAt: null },
       { lastCheckedAt: { lt: ago(DAYS) } },
@@ -107,7 +108,7 @@ export function runDueChecks(limit = 30): Promise<number> {
 
 /** Checks a household's failing pages now (Settings › Price Checks › Try Again). */
 export async function retryFailing(householdId: string) {
-  const failing = await db.priceSource.findMany({ where: { householdId, lastError: { not: null }, fixture: { archivedAt: null } }, select: { id: true }, take: 40 })
+  const failing = await db.priceSource.findMany({ where: { householdId, lastError: { not: null }, fixture: { archivedAt: null, pricesEnabled: true } }, select: { id: true }, take: 40 })
   let fixed = 0
   for (const [i, s] of failing.entries()) {
     if (i) await new Promise((r) => setTimeout(r, 2_000))
@@ -298,7 +299,7 @@ export type PriceReport = Awaited<ReturnType<typeof priceReport>>
 export async function priceProblems(householdId: string) {
   const [failing, total] = await Promise.all([
     db.priceSource.findMany({
-      where: { householdId, lastError: { not: null }, fixture: { archivedAt: null } },
+      where: { householdId, lastError: { not: null }, fixture: { archivedAt: null, pricesEnabled: true } },
       orderBy: [{ failingSince: "asc" }],
       select: {
         id: true,
@@ -311,7 +312,7 @@ export async function priceProblems(householdId: string) {
         fixture: { select: { id: true, name: true, parentId: true, parent: { select: { name: true } } } },
       },
     }),
-    db.priceSource.count({ where: { householdId, fixture: { archivedAt: null } } }),
+    db.priceSource.count({ where: { householdId, fixture: { archivedAt: null, pricesEnabled: true } } }),
   ])
   return {
     total,

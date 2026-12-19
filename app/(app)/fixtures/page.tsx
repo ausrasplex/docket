@@ -156,7 +156,7 @@ async function Fixtures({ searchParams }: { searchParams: PageProps<"/fixtures">
             worksWith: f._count.worksWithA + f._count.worksWithB,
             docs: f._count.links + f.parts.reduce((a, p) => a + p._count.links, 0),
             warranty: warranty(soonest, now),
-            prices: priceRange(f.priceSources.flatMap((s) => s.checks.map((k) => Number(k.price.toString())))),
+            prices: f.pricesEnabled ? priceRange(f.priceSources.flatMap((s) => s.checks.map((k) => Number(k.price.toString())))) : null,
             search: haystack(
               f.name,
               f.brand?.name,

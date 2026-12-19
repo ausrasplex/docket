@@ -41,6 +41,8 @@ export type FixtureInput = {
   sparesEnabled: boolean
   /** shows the Works With section (items only) */
   worksWithEnabled: boolean
+  /** shows the Prices section; off pauses its shop checks */
+  pricesEnabled: boolean
   notes: string
   // vehicles
   registration: string
@@ -117,6 +119,7 @@ function data(input: FixtureInput) {
     partsEnabled: input.partsEnabled,
     sparesEnabled: input.sparesEnabled,
     worksWithEnabled: input.worksWithEnabled,
+    pricesEnabled: input.pricesEnabled,
     notes: input.notes.trim() || null,
     registration: input.registration.trim().toUpperCase() || null,
     vin: input.vin.trim().toUpperCase() || null,

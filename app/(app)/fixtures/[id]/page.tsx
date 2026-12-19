@@ -74,6 +74,7 @@ function toInput(f: {
   partsEnabled: boolean
   sparesEnabled: boolean
   worksWithEnabled: boolean
+  pricesEnabled: boolean
   notes: string | null
   registration: string | null
   vin: string | null
@@ -103,6 +104,7 @@ function toInput(f: {
     partsEnabled: f.partsEnabled,
     sparesEnabled: f.sparesEnabled,
     worksWithEnabled: f.worksWithEnabled,
+    pricesEnabled: f.pricesEnabled,
     notes: f.notes ?? "",
     registration: f.registration ?? "",
     vin: f.vin ?? "",
@@ -520,7 +522,7 @@ async function Fixture({ params }: { params: PageProps<"/fixtures/[id]">["params
           </div>
         </div>
 
-        <PricesCard fixtureId={f.id} itemName={f.name} sources={prices} canEdit={canEdit} everyDays={priceSettings().days} />
+        {f.pricesEnabled ? <PricesCard fixtureId={f.id} itemName={f.name} sources={prices} canEdit={canEdit} everyDays={priceSettings().days} /> : null}
 
         {f.serviceEnabled ? (
         <Card>
