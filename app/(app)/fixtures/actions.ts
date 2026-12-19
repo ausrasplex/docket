@@ -280,3 +280,18 @@ export async function updateBrand(id: string, input: BrandInput): Promise<Result
   revalidatePath("/fixtures", "layout")
   return { ok: true }
 }
+
+/**
+ * Saves the Fixtures page's Custom order: `ids` is every top-level item on this property in the order wanted.
+ * Items are listed under their rooms, so only the order within each room shows. (Parts keep their own order
+ * under their item.)
+ */
+export async function reorderFixtures(ids: string[]): Promise<Result> {
+  const c = await requireHousehold("MEMBER")
+  const mine = await db.fixture.findMany({ where: { householdId: c.householdId, propertyId: c.property.id, parentId: null, id: { in: ids } }, select: { id: true } })
+  if (mine.length !== new Set(ids).size) return { ok: false, error: "Some of those items no longer exist. Refresh and try again." }
+  await db.$transaction(ids.map((id, i) => db.fixture.update({ where: { id }, data: { sortOrder: i + 1 } })))
+  revalidatePath("/fixtures")
+  revalidatePath("/rooms", "layout")
+  return { ok: true }
+}
