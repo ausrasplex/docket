@@ -95,3 +95,21 @@ export async function deleteSpace(id: string): Promise<Result> {
   revalidatePath("/", "layout")
   return { ok: true }
 }
+
+/**
+ * Saves a new order for some rooms (the Fixtures page's Edit Order moves room groups). The rooms swap among the
+ * places they already hold in the household's order, so floors and rooms not in `ids` stay where they are. It's
+ * one order for the household: the Rooms page, the Fixtures room groups and room dropdowns all follow it.
+ */
+export async function reorderRooms(ids: string[]): Promise<Result> {
+  const c = await requireHousehold("MEMBER")
+  const all = await db.space.findMany({ where: { householdId: c.householdId, propertyId: c.property.id }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, sortOrder: true } })
+  if (!ids.every((id) => all.some((s) => s.id === id)) || new Set(ids).size !== ids.length) return { ok: false, error: "Some of those rooms no longer exist. Refresh and try again." }
+  // rooms that share a place (older rooms can all be 0) are numbered first, so swaps have distinct places to swap
+  const place = new Map(all.map((s, i) => [s.id, i + 1]))
+  const slots = ids.map((id) => place.get(id)!).sort((a, b) => a - b)
+  ids.forEach((id, i) => place.set(id, slots[i]))
+  await db.$transaction(all.filter((s) => s.sortOrder !== place.get(s.id)).map((s) => db.space.update({ where: { id: s.id }, data: { sortOrder: place.get(s.id)! } })))
+  revalidatePath("/", "layout")
+  return { ok: true }
+}

@@ -13,7 +13,7 @@ import { category, warranty } from "@/lib/fixtures"
 import { date, plural } from "@/lib/format"
 import { atLeast } from "@/lib/roles"
 import { FixturesList } from "./fixtures-list"
-import { FixturesHeader, FixturesSearch } from "./fixtures-search"
+import { EditOrderButton, FixturesHeader, FixturesSearch } from "./fixtures-search"
 import { ArchivedList } from "./archived-list"
 import { comingUp } from "@/lib/coming-up"
 import { itemPhotoSrc } from "@/components/fixtures/category-tile"
@@ -36,6 +36,14 @@ export default function FixturesPage({ searchParams }: PageProps<"/fixtures">) {
       </Suspense>
     </>
   )
+  // Edit Order (members) sits after Search and Sort & Filter, before Insurance Report
+  const editOrder = (
+    <Suspense fallback={null}>
+      <MemberOnly>
+        <EditOrderButton />
+      </MemberOnly>
+    </Suspense>
+  )
   const body = <Skeleton className="h-64 rounded-3xl" />
   return (
     // search reads the address (?q=), so it waits for it; until then, the plain header
@@ -48,7 +56,7 @@ export default function FixturesPage({ searchParams }: PageProps<"/fixtures">) {
       }
     >
       <FixturesSearch>
-        <FixturesHeader title="Fixtures" actions={actions} />
+        <FixturesHeader title="Fixtures" actions={actions} editOrder={editOrder} />
         <PageBody>
           <Suspense fallback={body}>
             <Fixtures searchParams={searchParams} />
@@ -67,8 +75,7 @@ async function Fixtures({ searchParams }: { searchParams: PageProps<"/fixtures">
   const [items, rooms, brands, upcoming, archived] = await Promise.all([
     db.fixture.findMany({
       where: { householdId: c.householdId, propertyId: c.property.id, archivedAt: null, parentId: null },
-      // the Custom order (set with Edit Order), then by name
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      orderBy: { name: "asc" },
       include: {
         brand: { select: { name: true } },
         space: { select: { id: true, name: true } },
