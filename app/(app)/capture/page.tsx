@@ -56,6 +56,7 @@ async function InboxSection() {
             documentDate: d.documentDate ? d.documentDate.toISOString().slice(0, 10) : null,
             hasThumb: !!d.thumbnailKey,
             isPdf: d.mimeType === "application/pdf",
+            mimeType: d.mimeType,
             isLink: !!d.url,
             url: d.url,
             when: d.createdAt.toLocaleString("en-AU", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }),

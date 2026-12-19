@@ -40,6 +40,18 @@ export function docHref(d: { id: string; url: string | null; mimeType?: string |
   return d.url ?? (d.mimeType === "application/pdf" ? viewHref(d.id) : `/api/files/${d.id}`)
 }
 
+/** A stored photo (not a link): opens in the image viewer box (components/documents/image-viewer.tsx). */
+export const isImage = (d: { url: string | null; mimeType?: string | null }) => !d.url && !!d.mimeType?.startsWith("image/")
+
+/**
+ * The props for a link that opens a document: PDFs in the viewer page, photos in the image viewer box (it picks
+ * up `data-image-viewer`; Ctrl/middle-click still opens the file in a new tab), anything else in a new tab.
+ */
+export function openProps(d: { id: string; title: string; url: string | null; mimeType?: string | null }) {
+  if (isImage(d)) return { href: `/api/files/${d.id}`, "data-image-viewer": d.id, "data-title": d.title }
+  return { href: docHref(d), ...(opensInApp(d) ? {} : { target: "_blank", rel: "noopener noreferrer" }) }
+}
+
 /** True when the document opens inside Docket (the PDF viewer) rather than in a new tab. */
 export const opensInApp = (d: { url: string | null; mimeType?: string | null }) => !d.url && d.mimeType === "application/pdf"
 

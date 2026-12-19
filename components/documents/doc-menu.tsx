@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { MoreHorizontal, Pencil, Trash2, Unlink } from "lucide-react"
+import { Download, MoreHorizontal, Pencil, Trash2, Unlink } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import {
@@ -18,8 +18,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { deleteDocument } from "@/app/(app)/documents/actions"
 
 /**
- * The ⋯ menu on a document or photo. Edit and Remove only appear when given; Delete always asks first,
- * because it removes the file for everyone and can't be undone.
+ * The ⋯ menu on a document or photo. Download saves a stored file (not a link); Edit and Remove only appear when
+ * given; Delete always asks first, because it removes the file for everyone and can't be undone.
  */
 export function DocMenu({
   doc,
@@ -45,6 +45,14 @@ export function DocMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
+          {doc.isLink ? null : (
+            <DropdownMenuItem asChild>
+              <a href={`/api/files/${doc.id}?download=1`} download>
+                <Download />
+                Download
+              </a>
+            </DropdownMenuItem>
+          )}
           {onEdit ? (
             <DropdownMenuItem onSelect={onEdit}>
               <Pencil />
@@ -57,7 +65,7 @@ export function DocMenu({
               {removeLabel ?? "Remove From Here"}
             </DropdownMenuItem>
           ) : null}
-          {onEdit || onRemove ? <DropdownMenuSeparator /> : null}
+          {onEdit || onRemove || !doc.isLink ? <DropdownMenuSeparator /> : null}
           <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}>
             <Trash2 />
             Delete
