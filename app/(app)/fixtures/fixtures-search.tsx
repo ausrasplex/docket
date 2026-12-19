@@ -194,12 +194,13 @@ export function FixturesHeader({ title, actions, editOrder }: { title: string; a
           <>
             {params.get("archived") === "1" ? null : (
               <>
+                {/* first, so it coming and going (or switching to Done) doesn't move the other buttons */}
+                {editOrder}
                 <Button variant="outline" size="sm" className="max-desk:size-11 max-desk:px-0" onClick={() => s.setOpen(true)} title="Search">
                   <Search />
                   <span className="max-desk:sr-only">Search</span>
                 </Button>
                 <SortFilterButton />
-                {editOrder}
               </>
             )}
             {actions}
@@ -274,7 +275,11 @@ export function EditOrderButton() {
   return (
     <Button variant={s.editing ? "default" : "outline"} size="sm" className="max-desk:size-11 max-desk:px-0" onClick={() => s.setEditing(!s.editing)} title={s.editing ? "Done" : "Edit room order"}>
       {s.editing ? <Check /> : <ListOrdered />}
-      <span className="max-desk:sr-only">{s.editing ? "Done" : "Edit Order"}</span>
+      {/* both labels take the same space, so switching to Done keeps the button the same width */}
+      <span className="grid max-desk:sr-only">
+        <span className={cn("col-start-1 row-start-1", s.editing && "invisible")}>Edit Order</span>
+        <span className={cn("col-start-1 row-start-1", !s.editing && "invisible")}>Done</span>
+      </span>
     </Button>
   )
 }
